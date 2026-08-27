@@ -18,11 +18,19 @@ import sys
 
 from . import analyze as analyzecmd
 from . import artifacts, attemptdiff, check as checkcmd, corroborate as corroboratecmd
-from . import evalcmd, extract, ingest, propose, report
+from . import evalcmd, extract, gh, ingest, propose, report
 
 
 def main():
-    args = sys.argv[1:]
+    try:
+        return _run(sys.argv[1:])
+    except gh.ApiError as e:
+        # never a traceback for a failed request, and never a quiet skip
+        print(e)
+        return 1
+
+
+def _run(args):
     if not args:
         print(__doc__)
         return 1
