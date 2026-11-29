@@ -14098,7 +14098,7 @@
    "created": "2026-11-28"
   },
   "46104829651": {
-   "attempts": 1,
+   "attempts": 2,
    "created": "2026-11-28"
   },
   "46104553545": {
@@ -14120,6 +14120,38 @@
   "46005259090": {
    "attempts": 3,
    "created": "2026-11-27"
+  },
+  "46260745552": {
+   "attempts": 1,
+   "created": "2026-11-29"
+  },
+  "46243266767": {
+   "attempts": 1,
+   "created": "2026-11-29"
+  },
+  "46242677389": {
+   "attempts": 1,
+   "created": "2026-11-29"
+  },
+  "46199600764": {
+   "attempts": 1,
+   "created": "2026-11-28"
+  },
+  "46188237870": {
+   "attempts": 1,
+   "created": "2026-11-28"
+  },
+  "46182167113": {
+   "attempts": 1,
+   "created": "2026-11-28"
+  },
+  "46177138585": {
+   "attempts": 1,
+   "created": "2026-11-28"
+  },
+  "46163703302": {
+   "attempts": 1,
+   "created": "2026-11-28"
   }
  },
  "flakes": [
@@ -24271,6 +24303,22 @@
    "job_id": 140588676552,
    "job": "unit  root fedora-current / lima",
    "date": "2026-11-27",
+   "sig": null,
+   "no_log": true
+  },
+  {
+   "run_id": "46104829651",
+   "job_id": 140858688776,
+   "job": "sys local root fedora-current / lima",
+   "date": "2026-11-28",
+   "sig": null,
+   "no_log": true
+  },
+  {
+   "run_id": "46104829651",
+   "job_id": 140858688885,
+   "job": "int local root debian-sid / lima",
+   "date": "2026-11-28",
    "sig": null,
    "no_log": true
   }
