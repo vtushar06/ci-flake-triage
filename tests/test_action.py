@@ -220,6 +220,25 @@ def test_shell_metacharacters_stay_in_the_argv() -> None:
     assert chained[6:] == ["report", "--no-issues;", "echo", "pwned"]
 
 
+def test_quarantine_and_analyze_lines_keep_their_flags() -> None:
+    built = build_invocations(
+        actionrun.parse_commands(
+            "quarantine --no-issues -o quarantine.toml\n"
+            "quarantine check quarantine.toml\n"
+            "analyze --evidence context --limit 1\n"
+        ),
+        repo="example/repo",
+        workflow="ci.yml",
+        data_dir="/work",
+        interpreter="python",
+    )
+    assert [argv[6:] for argv in built] == [
+        ["quarantine", "--no-issues", "-o", "quarantine.toml"],
+        ["quarantine", "check", "quarantine.toml"],
+        ["analyze", "--evidence", "context", "--limit", "1"],
+    ]
+
+
 def test_export_line_keeps_its_flags() -> None:
     argv = _argv("export --format sarif --since 2026-01-01 -o reports/flakes.sarif")
     assert argv[6:] == [
@@ -466,6 +485,8 @@ def test_docs_name_the_contract() -> None:
         "report --no-issues",
         "export",
         "docs/export.md",
+        "docs/quarantine.md",
+        "--evidence context",
         "examples/workflows/flake-triage.yml",
         ".github/workflows/action-smoke.yml",
         "PODMAN_READ_TOKEN",

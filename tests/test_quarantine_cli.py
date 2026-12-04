@@ -21,6 +21,11 @@ def install(
     data = workspace / "data"
     data.mkdir(parents=True, exist_ok=True)
     payload = corpus(flakes, runs, repo=repo)
+    # Schema 2 folds records that share a job id. The helpers reuse one id,
+    # which would turn five flakes into one and miss the rate threshold.
+    for index, flake in enumerate(payload["flakes"]):
+        flake["run_id"] = str(index)
+        flake["job_id"] = str(index)
     (data / "corpus.json").write_text(json.dumps(payload), encoding="utf-8")
 
 
