@@ -220,6 +220,19 @@ def test_shell_metacharacters_stay_in_the_argv() -> None:
     assert chained[6:] == ["report", "--no-issues;", "echo", "pwned"]
 
 
+def test_export_line_keeps_its_flags() -> None:
+    argv = _argv("export --format sarif --since 2026-01-01 -o reports/flakes.sarif")
+    assert argv[6:] == [
+        "export",
+        "--format",
+        "sarif",
+        "--since",
+        "2026-01-01",
+        "-o",
+        "reports/flakes.sarif",
+    ]
+
+
 def test_non_scan_commands_do_not_gain_a_repository() -> None:
     built = build_invocations(
         actionrun.parse_commands("extract --retry-no-log\nweekly\n"),
@@ -451,6 +464,8 @@ def test_docs_name_the_contract() -> None:
         "commands",
         "GH_TOKEN",
         "report --no-issues",
+        "export",
+        "docs/export.md",
         "examples/workflows/flake-triage.yml",
         ".github/workflows/action-smoke.yml",
         "PODMAN_READ_TOKEN",
