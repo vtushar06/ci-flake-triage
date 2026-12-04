@@ -36,22 +36,40 @@ def api(path, tries=3):
     raise ApiError(f"gh api {path} failed after {tries} tries: {err.splitlines()[0] if err else 'unknown error'}")
 
 
-def api_text(path):
+def api_text(path, tries=3):
     """GET a path that returns plain text (job logs). None if the log is gone.
 
     None means gone (404/410) - a superseded attempt genuinely has no log.
-    Anything else raises: a 403 from a token that may not read another repo's
-    logs used to return None here, so every new flake was filed as "no
-    retrievable log" and the signature list stopped growing for two weeks.
+    A 403 raises at once. The default workflow token cannot read job logs in
+    another repository, and returning None for that used to file every new
+    flake as "no retrievable log". The message names PODMAN_READ_TOKEN so the
+    scheduled run says which token can.
+
+    A 5xx or a dropped connection is retried with the same backoff as api(),
+    so one bad gateway does not fail the daily run and is not stored as a
+    missing log either.
     """
-    r = subprocess.run(["gh", "api", path], capture_output=True, text=True)
-    if r.returncode == 0:
-        return r.stdout
-    err = r.stderr.strip()
-    low = err.lower()
-    if "404" in low or "410" in low or "not found" in low or "gone" in low:
-        return None
-    raise ApiError(f"gh api {path} failed: {err.splitlines()[0] if err else 'unknown error'}")
+    err = ""
+    for i in range(tries):
+        r = subprocess.run(["gh", "api", path], capture_output=True, text=True)
+        if r.returncode == 0:
+            return r.stdout
+        err = (r.stderr or "").strip()
+        low = err.lower()
+        if "404" in low or "410" in low or "not found" in low or "gone" in low:
+            return None
+        # a rate limit is also a 403, and that one is transient, same as api()
+        if ("403" in low or "resource not accessible" in low) and "rate limit" not in low:
+            first = err.splitlines()[0] if err else "HTTP 403"
+            raise ApiError(
+                f"gh api {path} failed: {first} "
+                "(a 403 reading job logs means this token cannot read another "
+                "repository; set PODMAN_READ_TOKEN to a read-only PAT with "
+                "actions:read, GITHUB_TOKEN cannot)"
+            )
+        time.sleep(5 * (i + 1))
+    first = err.splitlines()[0] if err else "unknown error"
+    raise ApiError(f"gh api {path} failed after {tries} tries: {first}")
 
 
 def api_bytes(path):
