@@ -50,3 +50,8 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
+          # The queries run either way. Uploading the SARIF needs GitHub Code
+          # Security, which this private repository does not have, so the
+          # upload API rejects it and fails the job. A public repository can
+          # upload without that license.
+          upload: "${{ github.event.repository.visibility == 'public' && 'always' || 'never' }}"

@@ -420,6 +420,11 @@ def test_codeql_analyses_python_only() -> None:
     assert "codeql-action/autobuild" not in text
     assert "github/codeql-action/init@v4" in text
     assert "github/codeql-action/analyze@v4" in text
+    analyze = next(
+        step for step in job["steps"] if step["uses"].startswith("github/codeql-action/analyze@")
+    )
+    upload = analyze["with"]["upload"]
+    assert "public" in upload and "never" in upload and "always" in upload
     assert re.search(r"\b(javascript|java-kotlin|ruby|csharp|cpp)\b", text) is None
     checkout = _uses(text, "actions/checkout")
     ci_checkout = _uses(_read(".github/workflows/ci.yml"), "actions/checkout")
