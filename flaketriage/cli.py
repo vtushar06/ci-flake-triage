@@ -10,7 +10,7 @@ from collections.abc import Callable
 from typing import cast
 
 from . import __version__, gh, paths
-from .commands import acquire, forensics, lookup, reports
+from .commands import acquire, forensics, lookup, reports, trend
 from .commands import model as model_cmd
 
 
@@ -31,6 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     reports.register(subparsers)
     model_cmd.register(subparsers)
     forensics.register(subparsers)
+    trend.register(subparsers)
     return parser
 
 

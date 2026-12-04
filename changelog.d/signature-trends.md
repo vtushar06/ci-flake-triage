@@ -1,0 +1,1 @@
+- `flaketriage trend` flags signatures that are new, rising, steady, or gone quiet across rolling UTC weeks. Thresholds are flags. See docs/trends.md.
