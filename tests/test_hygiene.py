@@ -604,14 +604,42 @@ def test_security_policy_matches_the_tool() -> None:
         assert absent not in lowered
 
 
-def test_changelog_fragment_is_a_user_facing_list() -> None:
-    lines = [line for line in _read("changelog.d/repo-hygiene.md").splitlines() if line.strip()]
-    assert lines
-    assert all(line.startswith("- ") for line in lines)
-    text = "\n".join(lines).lower()
-    assert "security.md" in text
-    assert "dependabot" in text
-    assert "unchanged" in text
+def test_changelog_0_2_0_folds_the_merged_work() -> None:
+    text = _read("CHANGELOG.md")
+    assert "\n## 0.2.0\n" in text
+    for needle in (
+        "known-flakes.json",
+        "flaketriage trend",
+        "flaketriage export",
+        "PODMAN_READ_TOKEN",
+        "model unavailable",
+        "flaketriage.toml",
+        "flaketriage quarantine",
+        "action.yml",
+        "flaketriage dashboard",
+        "SECURITY.md",
+        "Dependabot",
+    ):
+        assert needle in text
+    folded = (
+        "packaging.md",
+        "reports.md",
+        "signature-trends.md",
+        "export-formats.md",
+        "acquisition.md",
+        "model.md",
+        "profiles.md",
+        "quarantine-list.md",
+        "reusable-action.md",
+        "html-dashboard.md",
+        "repo-hygiene.md",
+    )
+    for name in folded:
+        assert not (REPO / "changelog.d" / name).exists()
+    project = _project()
+    assert project["project"]["version"] == "0.2.0"
+    assert project["tool"]["coverage"]["report"]["fail_under"] == 85
+    assert "--cov-fail-under=85" in project["tool"]["pytest"]["ini_options"]["addopts"]
 
 
 def test_readme_ends_with_the_security_note() -> None:

@@ -1,3 +1,0 @@
-- Security reports go through SECURITY.md. A token the tool was given is not a bug-report issue.
-- Issue forms ask for a command or a signature, and they say not to paste a token or a full job log.
-- Commands are unchanged. Dependabot updates dev tools and GitHub Actions weekly.

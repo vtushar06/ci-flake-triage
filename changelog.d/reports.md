@@ -1,4 +1,0 @@
-- `report` writes `reports/known-flakes.json` from the same model as the markdown.
-- `weekly` counts rerun-confirmed, corroborated and no-log flakes separately, uses UTC, and pluralises.
-- The report header warns when flakes with no log are a majority of the window.
-- `propose` skips designed failures and flakes with no log, writes one draft per issue, and keeps the two oracle counts apart.
