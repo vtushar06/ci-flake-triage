@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;">
+<title>$title</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #1a1a1a;
+    --muted: rgba(0, 0, 0, 0.64);
+    --line: #d8d8d2;
+    --bg: #fff;
+    --pad: 1.25rem;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  header, main, footer {
+    max-width: 60rem;
+    margin: 0 auto;
+    padding-left: var(--pad);
+    padding-right: var(--pad);
+  }
+  header { padding-top: 1.75rem; padding-bottom: 0.25rem; }
+  h1 {
+    font-size: 1.45rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    margin: 0.15rem 0 0.35rem;
+  }
+  h2 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin: 1.7rem 0 0.45rem;
+  }
+  .kicker {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .meta { color: var(--muted); margin: 0.2rem 0 0; font-size: 0.875rem; }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.25rem, 1fr));
+    gap: 0 1.25rem;
+    margin: 0.35rem 0 0;
+  }
+  .stats div {
+    border-top: 1px solid var(--line);
+    padding: 0.45rem 0 0.65rem;
+  }
+  .stats dt { font-size: 0.75rem; color: var(--muted); }
+  .stats dd {
+    margin: 0.1rem 0 0;
+    font-size: 1.35rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.4rem 0.75rem 0.4rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.sig { word-break: break-word; }
+  button.sort {
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    text-align: inherit;
+  }
+  button.sort:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  th[aria-sort="ascending"] button.sort::after { content: " \25B2"; }
+  th[aria-sort="descending"] button.sort::after { content: " \25BC"; }
+  .track {
+    display: inline-block;
+    width: 7.5rem;
+    height: 0.45rem;
+    background: #eee;
+    vertical-align: middle;
+    margin-right: 0.45rem;
+  }
+  .fill { display: block; height: 100%; background: #444; }
+  .fill.test { background: #1d4e89; }
+  .fill.designed { background: #8a5a00; }
+  .fill.infra { background: #0f6e56; }
+  .fill.unknown { background: #9b2c2c; }
+  .fill.no-log { background: #5c5852; }
+  .fill.pending { background: #767676; }
+  .pct { font-variant-numeric: tabular-nums; font-size: 0.8125rem; color: var(--muted); }
+  svg { display: block; margin-top: 0.35rem; color: var(--ink); }
+  .table-wrap { overflow-x: auto; }
+  caption {
+    caption-side: bottom;
+    text-align: left;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    padding-top: 0.45rem;
+  }
+  footer { padding-top: 0.5rem; padding-bottom: 2.5rem; }
+  p.caption:empty { display: none; }
+  @media print {
+    header, main, footer { max-width: none; }
+    a { color: inherit; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <p class="kicker">flake dashboard</p>
+  <h1>$heading</h1>
+  <p class="meta">$meta</p>
+</header>
+<main>
+  <section id="summary">
+    <h2>Summary</h2>
+    $summary
+  </section>
+  <section id="buckets">
+    <h2>Buckets</h2>
+    $buckets
+    <p class="meta">Designed failures are counted and are not test flakes. A flake that has not been extracted yet is listed on its own, not as a missing log.</p>
+  </section>
+  <section id="daily">
+    <h2>Flakes per day</h2>
+    $sparkline
+    <p class="meta caption">$spark_caption</p>
+  </section>
+  <section id="signatures">
+    <h2>Signatures</h2>
+    <div class="table-wrap">
+      <table id="sigs">
+        <caption>Click a column heading to sort. The table opens ordered by flake count. Counts are flakes, not runs.</caption>
+        <thead><tr>$head</tr></thead>
+        <tbody>$rows</tbody>
+      </table>
+    </div>
+    <noscript><p class="meta">Sorting stays on the count order when JavaScript is off.</p></noscript>
+  </section>
+</main>
+<footer>
+  <p class="meta">$footer</p>
+</footer>
+<script>
+(function () {
+  var table = document.getElementById("sigs");
+  if (!table || !table.tHead || !table.tBodies[0]) return;
+  var headers = table.tHead.rows[0].cells;
+  var body = table.tBodies[0];
+  function valueAt(row, index) {
+    var cell = row.cells[index];
+    if (!cell) return "";
+    var raw = cell.getAttribute("data-sort");
+    if (raw === null) raw = cell.textContent || "";
+    if (cell.getAttribute("data-type") === "num") {
+      var n = Number(raw);
+      if (n === n) return n;
+    }
+    return String(raw);
+  }
+  function compare(av, bv) {
+    if (typeof av === "number" && typeof bv === "number") return av - bv;
+    var a = String(av);
+    var b = String(bv);
+    var n = Math.min(a.length, b.length);
+    var i = 0;
+    while (i < n) {
+      var delta = a.charCodeAt(i) - b.charCodeAt(i);
+      if (delta !== 0) return delta;
+      i += 1;
+    }
+    return a.length - b.length;
+  }
+  function sortBy(index, asc) {
+    var rows = Array.prototype.slice.call(body.rows);
+    rows.sort(function (a, b) {
+      var delta = compare(valueAt(a, index), valueAt(b, index));
+      return asc ? delta : -delta;
+    });
+    rows.forEach(function (row) { body.appendChild(row); });
+  }
+  Array.prototype.forEach.call(headers, function (th, index) {
+    var button = th.querySelector("button");
+    if (!button) return;
+    button.addEventListener("click", function () {
+      var asc = th.getAttribute("aria-sort") !== "ascending";
+      Array.prototype.forEach.call(headers, function (other) {
+        other.removeAttribute("aria-sort");
+      });
+      th.setAttribute("aria-sort", asc ? "ascending" : "descending");
+      sortBy(index, asc);
+    });
+  });
+})();
+</script>
+</body>
+</html>
