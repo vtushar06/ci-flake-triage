@@ -13,7 +13,7 @@ from collections.abc import Callable
 from . import gh
 from .signatures import normalise
 from .store import load_state
-from .types import Flake
+from .types import Corpus, Flake
 
 
 def _lines(text: str) -> list[str]:
@@ -26,17 +26,26 @@ def _lines(text: str) -> list[str]:
     return out
 
 
-def fetch_pair(job_id: str) -> tuple[str | None, str | None, Flake | None]:
-    """Return (fail_text, pass_text, flake) for a corpus flake."""
-    state = load_state()
+def _find(state: Corpus, job_id: object) -> Flake | None:
+    for flake in state["flakes"]:
+        if str(flake["job_id"]) == str(job_id):
+            return flake
+    return None
+
+
+def logs_for(state: Corpus, flake: Flake) -> tuple[str | None, str | None]:
+    """Return (failing log, passing log) for one corpus flake.
+
+    None means that log is gone (404/410). Any other GitHub failure raises,
+    so a 403 or a 502 is not treated as "there was no passing attempt".
+    """
     repo = state["repo"]
-    flake = next((item for item in state["flakes"] if str(item["job_id"]) == str(job_id)), None)
-    if not flake:
-        return None, None, None
+    if not repo:
+        return None, None
     fail = gh.api_text(f"repos/{repo}/actions/jobs/{flake['job_id']}/logs")
     run = gh.api(f"repos/{repo}/actions/runs/{flake['run_id']}")
     if not run:
-        return fail, None, flake
+        return fail, None
     final = run["run_attempt"]
     jobs = list(
         gh.paginate(
@@ -46,6 +55,31 @@ def fetch_pair(job_id: str) -> tuple[str | None, str | None, Flake | None]:
     )
     twin = next((job for job in jobs if job["name"] == flake["job"]), None)
     ok = gh.api_text(f"repos/{repo}/actions/jobs/{twin['id']}/logs") if twin else None
+    return fail, ok
+
+
+def attempt_evidence(state: Corpus, flake: Flake) -> str | None:
+    """The diff as one block, or None when the pair is gone or empty.
+
+    An empty diff is not evidence. It means the failure window contained
+    nothing the passing run lacked, and sending it would invite a guess.
+    """
+    fail, ok = logs_for(state, flake)
+    if not fail or not ok:
+        return None
+    lines = diff(fail, ok)
+    if not lines:
+        return None
+    return "\n".join(lines)
+
+
+def fetch_pair(job_id: str) -> tuple[str | None, str | None, Flake | None]:
+    """Return (fail_text, pass_text, flake) for a corpus flake."""
+    state = load_state()
+    flake = _find(state, job_id)
+    if not flake:
+        return None, None, None
+    fail, ok = logs_for(state, flake)
     return fail, ok, flake
 
 

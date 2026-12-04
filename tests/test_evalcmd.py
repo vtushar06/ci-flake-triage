@@ -38,6 +38,8 @@ def test_eval_scores_a_labelled_signature(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(
         model,
         "chat",
-        lambda _prompt, timeout=120: '{"cause": "race", "confidence": "high", "deciding_line": ""}',
+        lambda _prompt, timeout=120: (
+            '{"cause": "race", "confidence": "high", "deciding_line": "the line"}'
+        ),
     )
     assert run(log=lambda *_args: None) == (1, 1)
