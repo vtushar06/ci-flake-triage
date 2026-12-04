@@ -89,8 +89,8 @@ def test_extract_stores_the_normalised_signature(monkeypatch: pytest.MonkeyPatch
         }
     )
     line = "not ok 212 |220| podman healthcheck in 15635ms\n"
-    body = ("noise\n" * 200) + line + ("tail\n" * 20)
-    assert len(body) >= 1000
+    body = "noise\n" + line + "tail\n"
+    assert len(body) < 1000
     fakegh.install(monkeypatch, {"repos/o/r/actions/jobs/2/logs": body})
     extract.extract_all(log=lambda *_a: None)
     flake = load_state()["flakes"][0]

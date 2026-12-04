@@ -9,12 +9,33 @@ Signatures are normalised: timings, sequence numbers and hashes vary per
 run and would split one flake into many.
 """
 
+import re
 from collections.abc import Callable
 
 from . import gh
 from .signatures import find_failure, normalise
 from .store import load_state, save_state
 from .types import Corpus
+
+# Azure's log storage answers a missing blob with a small XML page, and gh
+# follows the redirect, so the "log" comes back as HTTP 200. Length is the
+# wrong test for that: a short framework line is still a log, and a long
+# error page is not.
+_STORAGE_CODES = ("BlobNotFound", "ResourceNotFound", "ContainerNotFound")
+_STORAGE_LINE = re.compile(r"^(?:BlobNotFound|The specified blob does not exist)")
+
+
+def log_unavailable(text: str | None) -> bool:
+    """True for an empty body or a storage-error page, false for a real log."""
+    if text is None or not text.strip():
+        return True
+    head = text.lstrip()[:2000]
+    if head.startswith("<?xml"):
+        for code in _STORAGE_CODES:
+            if f"<Code>{code}</Code>" in head:
+                return True
+    first = head.splitlines()[0]
+    return _STORAGE_LINE.match(first) is not None
 
 
 def _context(text: str, raw: str, before: int = 8, after: int = 12, width: int = 2000) -> str:
@@ -54,26 +75,29 @@ def extract_all(log: Callable[..., None] = print) -> Corpus:
     state = load_state()
     repo = state["repo"]
     done = no_log = 0
-    for flake in state["flakes"]:
-        if "sig" in flake:
-            continue
-        text = gh.api_text(f"repos/{repo}/actions/jobs/{flake['job_id']}/logs")
-        if not text or len(text) < 1000:
-            # BlobNotFound-class: superseded attempts sometimes have no log
-            # at all. Count them, never guess a signature for them.
-            flake["sig"] = None
-            flake["no_log"] = True
-            no_log += 1
-            continue
-        raw = find_failure(text)
-        flake["raw"] = raw[:300]
-        flake["sig"] = normalise(raw) if raw else ""
-        if raw:
-            flake["context"] = _context(text, raw)
-        done += 1
-        if done % 25 == 0:
-            save_state(state)
-            log(f"  {done} logs extracted")
-    save_state(state)
+    try:
+        for flake in state["flakes"]:
+            if "sig" in flake:
+                continue
+            text = gh.api_text(f"repos/{repo}/actions/jobs/{flake['job_id']}/logs")
+            if text is None or log_unavailable(text):
+                # gone, empty, or a storage-error page. Count it, never
+                # guess a signature for it. A short real log falls through.
+                flake["sig"] = None
+                flake["no_log"] = True
+                no_log += 1
+            else:
+                raw = find_failure(text)
+                flake["raw"] = raw[:300]
+                flake["sig"] = normalise(raw) if raw else ""
+                if raw:
+                    flake["context"] = _context(text, raw)
+                done += 1
+            if (done + no_log) % 25 == 0:
+                save_state(state)
+                log(f"  {done} logs extracted")
+    finally:
+        # a 403 or an exhausted retry must not drop the logs already read
+        save_state(state)
     log(f"done: {done} extracted, {no_log} had no retrievable log")
     return state

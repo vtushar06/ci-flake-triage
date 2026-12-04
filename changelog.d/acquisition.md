@@ -1,0 +1,5 @@
+- A 502 or a dropped connection is retried. A 403 stops at once and names `PODMAN_READ_TOKEN`, instead of being stored as a missing log.
+- `scan`, `extract` and `corroborate` save the runs they finished when a request keeps failing, and the command exits 1.
+- The corpus is schema 2: job ids are strings, every flake names its oracle, and a corroborated job that is later re-run stays one record.
+- An empty log or a storage-error page is a missing log. A short log is still read.
+- The daily workflow runs `corroborate`, commits whatever progress was saved if a step fails, and can push that commit to another branch.

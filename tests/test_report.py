@@ -433,7 +433,10 @@ def test_report_no_issues_offline_against_the_committed_corpus(
     data = json.loads((chosen / "reports" / "known-flakes.json").read_text(encoding="utf-8"))
     corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
     assert data["repo"] == corpus["repo"]
-    assert data["flakes"]["total"] == len(corpus["flakes"])
+    # load merges a job that the v1 file stored twice, so the report counts
+    # each job once rather than each row of the file
+    jobs = {(str(flake["run_id"]), str(flake["job_id"])) for flake in corpus["flakes"]}
+    assert data["flakes"]["total"] == len(jobs)
     assert data["flakes"]["rerun"] + data["flakes"]["corroborated"] == data["flakes"]["total"]
     covered = data["flakes"]["with_signature"] + data["flakes"]["no_marker"]
     assert covered + data["flakes"]["no_log"] == data["flakes"]["total"]

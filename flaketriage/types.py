@@ -1,8 +1,10 @@
 """On-disk shapes of the corpus.
 
-These are the records in ``data/corpus.json``. Keys may be added later;
-``job_id`` is an opaque value and is an int in rerun records and a string
-in corroborated ones. Callers compare it with ``str()``.
+These are the records in ``data/corpus.json``. Keys may be added later.
+Schema 2 stores ``job_id`` as a string. A v1 file used an int for rerun
+records and a string for corroborated ones; ``store.load_state`` rewrites
+those. Callers still compare it with ``str()``, so either form is safe
+to read before it has been loaded.
 """
 
 from typing import NotRequired, TypedDict
@@ -24,6 +26,8 @@ class ModelVerdict(TypedDict, total=False):
 
 class Flake(TypedDict):
     run_id: str
+    # str after load. int remains in the union because a record that has
+    # not been through load_state can still hold the v1 number.
     job_id: int | str
     job: str
     date: str
@@ -43,3 +47,4 @@ class Corpus(TypedDict):
     workflow: str | None
     runs: dict[str, RunRecord]
     flakes: list[Flake]
+    schema: NotRequired[int]

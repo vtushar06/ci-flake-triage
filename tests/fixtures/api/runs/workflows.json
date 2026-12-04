@@ -1,0 +1,5 @@
+{
+  "workflows": [
+    {"id": 7, "path": ".github/workflows/ci.yml", "name": "CI"}
+  ]
+}

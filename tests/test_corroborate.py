@@ -98,6 +98,146 @@ class TestSummary(unittest.TestCase):
         self.assertEqual(summary(state), {RERUN: 1, CORROBORATED: 2})  # type: ignore[arg-type]
 
 
+def test_nothing_eligible_does_not_call_github() -> None:
+    save_state(
+        {
+            "repo": "o/r",
+            "workflow": "ci.yml",
+            "runs": {},
+            "flakes": [flake(MAKE_GATE, "1", raw=MAKE_GATE)],
+        }
+    )
+    # the gate is designed, so nothing may seed, and gh must not be touched
+    assert corroborate(log=lambda *_args: None)["repo"] == "o/r"
+
+
+def test_limit_created_and_the_skips(monkeypatch: pytest.MonkeyPatch) -> None:
+    save_state(
+        {
+            "repo": "o/r",
+            "workflow": "ci.yml",
+            "runs": {
+                "1": {"attempts": 2, "created": "2026-08-01"},
+                "30": {"attempts": 1, "created": "2026-08-01", "corr": True},
+            },
+            "flakes": [
+                flake(HEALTHCHECK, "1", raw="not ok 1 |220| podman healthcheck"),
+                {
+                    "run_id": "40",
+                    "job_id": "8",
+                    "job": "sys",
+                    "date": "2026-08-02",
+                    "sig": HEALTHCHECK,
+                    "raw": HEALTHCHECK,
+                    "oracle": RERUN,
+                },
+            ],
+        }
+    )
+    noise = "Error: container not known\n"
+    fake = fakegh.install(
+        monkeypatch,
+        {
+            "repos/o/r/actions/workflows": {
+                "workflows": [{"path": ".github/workflows/ci.yml", "id": 7}]
+            },
+            "repos/o/r/actions/workflows/7/runs": {
+                "workflow_runs": [
+                    {
+                        "id": 30,
+                        "run_attempt": 1,
+                        "conclusion": "failure",
+                        "created_at": "2026-08-02T00:00:00Z",
+                    },
+                    {
+                        "id": 31,
+                        "run_attempt": 2,
+                        "conclusion": "failure",
+                        "created_at": "2026-08-02T00:00:00Z",
+                    },
+                    {
+                        "id": 32,
+                        "run_attempt": 1,
+                        "conclusion": "success",
+                        "created_at": "2026-08-02T00:00:00Z",
+                    },
+                    {
+                        "id": 40,
+                        "run_attempt": 1,
+                        "conclusion": "failure",
+                        "created_at": "2026-08-03T00:00:00Z",
+                    },
+                    {
+                        "id": 41,
+                        "run_attempt": 1,
+                        "conclusion": "failure",
+                        "created_at": "2026-08-04T00:00:00Z",
+                    },
+                ]
+            },
+            "repos/o/r/actions/runs/40/jobs": {
+                "jobs": [
+                    {"id": 1, "name": "sys", "conclusion": "success"},
+                    {"id": 2, "name": "Total Success", "conclusion": "failure"},
+                    {"id": 8, "name": "sys", "conclusion": "failure"},
+                    {"id": 9, "name": "int", "conclusion": "failure"},
+                    {"id": 10, "name": "win", "conclusion": "failure"},
+                ]
+            },
+            "repos/o/r/actions/jobs/9/logs": None,
+            "repos/o/r/actions/jobs/10/logs": noise,
+            "repos/o/r/actions/runs/41/jobs": {
+                "jobs": [{"id": 11, "name": "sys", "conclusion": "failure"}]
+            },
+            "repos/o/r/actions/jobs/11/logs": "not ok 9 |220| podman healthcheck in 5ms\n",
+        },
+    )
+    corroborate(limit=1, created="2026-08-01..2026-08-31", log=lambda *_args: None)
+    assert any("created=2026-08-01..2026-08-31" in path for path in fake.paths)
+    assert not any("/runs/41/" in path for path in fake.paths)
+    added = [item for item in load_state()["flakes"] if item.get("oracle") == CORROBORATED]
+    assert added == []
+    assert load_state()["runs"]["40"]["corr"] is True
+    assert "41" not in load_state()["runs"]
+
+
+def test_checkpoint_saves_every_ten_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    save_state(
+        {
+            "repo": "o/r",
+            "workflow": "ci.yml",
+            "runs": {"1": {"attempts": 2, "created": "2026-08-01"}},
+            "flakes": [flake(HEALTHCHECK, "1", raw=HEALTHCHECK)],
+        }
+    )
+    runs = [
+        {
+            "id": 100 + index,
+            "run_attempt": 1,
+            "conclusion": "failure",
+            "created_at": "2026-08-02T00:00:00Z",
+        }
+        for index in range(10)
+    ]
+    routes: dict[str, object] = {
+        "repos/o/r/actions/workflows": {
+            "workflows": [{"path": ".github/workflows/ci.yml", "id": 7}]
+        },
+        "repos/o/r/actions/workflows/7/runs": {"workflow_runs": runs},
+    }
+    for index in range(10):
+        rid = 100 + index
+        routes[f"repos/o/r/actions/runs/{rid}/jobs"] = {
+            "jobs": [{"id": 1000 + index, "name": "sys", "conclusion": "failure"}]
+        }
+        routes[f"repos/o/r/actions/jobs/{1000 + index}/logs"] = "Error: not a framework line\n"
+    fakegh.install(monkeypatch, routes)
+    messages: list[str] = []
+    corroborate(log=messages.append)
+    assert any("10 never-rerun" in message for message in messages)
+    assert all(load_state()["runs"][str(100 + index)]["corr"] for index in range(10))
+
+
 def test_corroborate_records_a_known_signature_in_a_run_nobody_reran(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -119,7 +259,9 @@ def test_corroborate_records_a_known_signature_in_a_run_nobody_reran(
             ],
         }
     )
-    body = ("noise\n" * 200) + "not ok 47 |220| podman healthcheck in 20ms\n"
+    # shorter than the old 1000-byte cutoff; a real line is still a log
+    body = "not ok 47 |220| podman healthcheck in 20ms\n"
+    assert len(body) < 1000
     fakegh.install(
         monkeypatch,
         {

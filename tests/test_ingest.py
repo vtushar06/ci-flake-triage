@@ -49,7 +49,8 @@ def test_scan_keeps_a_failed_then_passed_job_and_skips_the_total(
     flakes = load_state()["flakes"]
     assert len(flakes) == 1
     assert flakes[0]["job"] == "sys local"
-    assert flakes[0]["job_id"] == 5
+    assert flakes[0]["job_id"] == "5"
+    assert flakes[0]["oracle"] == "rerun"
     assert flakes[0]["date"] == "2026-08-01"
     assert load_state()["runs"]["10"]["attempts"] == 2
 
@@ -83,6 +84,44 @@ def test_missing_workflow_exits(monkeypatch: pytest.MonkeyPatch) -> None:
     fakegh.install(monkeypatch, {"repos/o/r/actions/workflows": {"workflows": []}})
     with pytest.raises(SystemExit, match="not found"):
         scan("o/r", "ci.yml", log=lambda *_args: None)
+
+
+def test_a_later_rerun_upgrades_the_corroborated_record(monkeypatch: pytest.MonkeyPatch) -> None:
+    save_state(
+        {
+            "repo": "o/r",
+            "workflow": "ci.yml",
+            "runs": {"10": {"attempts": 1, "created": "2026-08-01", "corr": True}},
+            "flakes": [
+                {
+                    "run_id": "10",
+                    "job_id": 5,
+                    "job": "sys local",
+                    "date": "2026-08-01",
+                    "oracle": "corroborated",
+                    "sig": "not ok |N| podman healthcheck",
+                    "raw": "not ok 12 |220| podman healthcheck",
+                    "confirmed_in_runs": 2,
+                }
+            ],
+        }
+    )
+    fakegh.install(
+        monkeypatch,
+        _routes(
+            [{"name": "sys local", "id": 5, "conclusion": "failure"}],
+            [{"name": "sys local", "id": 6, "conclusion": "success"}],
+        ),
+    )
+    scan("o/r", "ci.yml", log=lambda *_args: None)
+    flakes = load_state()["flakes"]
+    assert len(flakes) == 1
+    assert flakes[0]["job_id"] == "5"
+    assert flakes[0]["oracle"] == "rerun"
+    assert flakes[0]["sig"] == "not ok |N| podman healthcheck"
+    assert "confirmed_in_runs" not in flakes[0]
+    assert "no_log" not in flakes[0]
+    assert load_state()["runs"]["10"]["attempts"] == 2
 
 
 def test_state_for_another_repo_exits(monkeypatch: pytest.MonkeyPatch) -> None:
