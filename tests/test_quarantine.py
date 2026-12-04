@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 from datetime import UTC, date, datetime, timedelta
+from itertools import count
 
 import pytest
 from flaketriage.quarantine import (
@@ -30,14 +31,21 @@ INFRA = "retrieved architecture amd64 does not match arm64"
 UNKNOWN = "connection reset by peer while pulling"
 
 
+# Each occurrence is its own job. load_state merges flakes that share a
+# run id and a job id, so five copies of one id would become one flake
+# and fall under the quarantine minimum.
+_job_ids = count(1)
+
+
 def flake(sig, day, job="linux", raw=None):
+    job_id = str(next(_job_ids))
     return {
         "sig": sig,
         "date": day,
         "job": job,
         "raw": sig if raw is None else raw,
-        "run_id": "1",
-        "job_id": "2",
+        "run_id": job_id,
+        "job_id": job_id,
     }
 
 
