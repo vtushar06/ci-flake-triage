@@ -18,12 +18,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: true
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: install
+        run: python -m pip install -e ".[dev]"
+
       - name: run tests first
-        run: python3 -m unittest discover tests
+        run: python -m pytest
 
       - name: scan new runs
         env:
@@ -32,11 +39,11 @@ jobs:
           # PODMAN_READ_TOKEN is a read-only PAT with actions:read.
           GH_TOKEN: ${{ secrets.PODMAN_READ_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          python3 -m flaketriage scan podman-container-tools/podman ci.yml
-          python3 -m flaketriage extract
-          python3 -m flaketriage report
-          python3 -m flaketriage weekly
-          python3 -m flaketriage propose
+          flaketriage scan podman-container-tools/podman ci.yml
+          flaketriage extract
+          flaketriage report
+          flaketriage weekly
+          flaketriage propose
 
       - name: commit refreshed data and reports
         run: |

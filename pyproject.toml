@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flaketriage"
+version = "0.1.0"
+description = "Find confirmed flakes in a GitHub Actions workflow from rerun history"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Tushar Verma", email = "tusharmyself06@gmail.com" }]
+classifiers = [
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "mypy==2.4.1",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
+]
+
+[project.scripts]
+flaketriage = "flaketriage.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["flaketriage*"]
+
+[tool.setuptools.package-data]
+flaketriage = ["resources/*"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["flaketriage", "tests"]
+
+[tool.mypy]
+python_version = "3.11"
+disallow_untyped_defs = true
+files = ["flaketriage"]
+pretty = true
+show_error_codes = true
+warn_unused_ignores = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q --cov=flaketriage --cov-report=term-missing --cov-fail-under=50"
+
+[tool.coverage.run]
+source = ["flaketriage"]
+
+[tool.coverage.report]
+fail_under = 50
+show_missing = true

@@ -46,7 +46,7 @@ Design decisions and the mistakes behind them:
 - issue matches are candidates - 6 of 16 name matches moved when logs were opened.
 - similar signatures are suggested as families, never merged - a measured 0.90 merge joined
   genuinely different tests.
-- prompts and cause buckets live in files (prompts/, config/), because maintainers must be able
+- prompts and cause buckets live in files (flaketriage/resources/), because maintainers must be able
   to tweak both without touching code, and an eval command must tell them whether the tweak
   helped.
 - provider-agnostic model client, local default. the hosted free option evaluated for this

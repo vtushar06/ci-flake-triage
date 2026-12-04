@@ -6,29 +6,31 @@ network timeouts separate here deterministically, before any model runs:
 a line class present only in the failing run is signal; everything the two
 runs share is noise.
 """
-import difflib
+
 import re
+from collections.abc import Callable
 
 from . import gh
-from .extract import normalise
-from .ingest import load_state
+from .signatures import normalise
+from .store import load_state
+from .types import Flake
 
 
-def _lines(text):
+def _lines(text: str) -> list[str]:
     out = []
-    for l in text.splitlines():
-        l = l.split("Z ", 1)[-1]          # strip the actions timestamp
-        l = normalise(l)
-        if l:
-            out.append(l)
+    for line in text.splitlines():
+        line = line.split("Z ", 1)[-1]  # strip the actions timestamp
+        line = normalise(line)
+        if line:
+            out.append(line)
     return out
 
 
-def fetch_pair(job_id):
+def fetch_pair(job_id: str) -> tuple[str | None, str | None, Flake | None]:
     """Return (fail_text, pass_text, flake) for a corpus flake."""
-    st = load_state()
-    repo = st["repo"]
-    flake = next((f for f in st["flakes"] if str(f["job_id"]) == str(job_id)), None)
+    state = load_state()
+    repo = state["repo"]
+    flake = next((item for item in state["flakes"] if str(item["job_id"]) == str(job_id)), None)
     if not flake:
         return None, None, None
     fail = gh.api_text(f"repos/{repo}/actions/jobs/{flake['job_id']}/logs")
@@ -37,9 +39,12 @@ def fetch_pair(job_id):
         return fail, None, flake
     final = run["run_attempt"]
     jobs = list(
-        gh.paginate(f"repos/{repo}/actions/runs/{flake['run_id']}/attempts/{final}/jobs", "jobs")
+        gh.paginate(
+            f"repos/{repo}/actions/runs/{flake['run_id']}/attempts/{final}/jobs",
+            "jobs",
+        )
     )
-    twin = next((j for j in jobs if j["name"] == flake["job"]), None)
+    twin = next((job for job in jobs if job["name"] == flake["job"]), None)
     ok = gh.api_text(f"repos/{repo}/actions/jobs/{twin['id']}/logs") if twin else None
     return fail, ok, flake
 
@@ -50,11 +55,16 @@ NOISE = re.compile(
     r"runner name|machine name|git config|##\[|hostagent|ssh local port|"
     r"downloaded the image|decompressing|qemu|ovmf|guest agent|"
     r"removing|sigkill|deleted|github_log_summary|leaving directory",
-    re.I,
+    re.IGNORECASE,
 )
 
 
-def diff(fail_text, pass_text, max_lines=40, window=400):
+def diff(
+    fail_text: str | None,
+    pass_text: str | None,
+    max_lines: int = 40,
+    window: int = 400,
+) -> list[str]:
     """Lines unique to the failing run, anchored around the failure.
 
     Diffing whole logs drowns the signal in per-machine setup noise
@@ -64,22 +74,23 @@ def diff(fail_text, pass_text, max_lines=40, window=400):
     window around the failure marker in the failing log, with known
     infrastructure chatter dropped.
     """
-    fl, pl = _lines(fail_text or ""), _lines(pass_text or "")
-    passing = set(pl)
-    idx = next((i for i, l in enumerate(fl) if MARKER.search(l)), None)
-    if idx is not None:
-        fl = fl[max(0, idx - window): idx + 10]
-    seen, only_fail = set(), []
-    for l in fl:
-        if l in passing or l in seen or NOISE.search(l):
+    failing, passing_lines = _lines(fail_text or ""), _lines(pass_text or "")
+    passing = set(passing_lines)
+    index = next((i for i, line in enumerate(failing) if MARKER.search(line)), None)
+    if index is not None:
+        failing = failing[max(0, index - window) : index + 10]
+    seen: set[str] = set()
+    only_fail: list[str] = []
+    for line in failing:
+        if line in passing or line in seen or NOISE.search(line):
             continue
-        seen.add(l)
-        only_fail.append(l)
-    only_fail = [l for l in only_fail if not re.fullmatch(r"[<>A-Z0-9_ :.\-]+", l)]
+        seen.add(line)
+        only_fail.append(line)
+    only_fail = [line for line in only_fail if not re.fullmatch(r"[<>A-Z0-9_ :.\-]+", line)]
     return only_fail[-max_lines:]
 
 
-def render(job_id, log=print):
+def render(job_id: str, log: Callable[..., None] = print) -> list[str] | None:
     fail, ok, flake = fetch_pair(job_id)
     if not flake:
         log(f"job {job_id} is not in the corpus")
@@ -92,6 +103,6 @@ def render(job_id, log=print):
         return None
     lines = diff(fail, ok)
     log(f"{len(lines)} lines appear only in the failing attempt of {flake['job']}:")
-    for l in lines:
-        log(f"  {l[:160]}")
+    for line in lines:
+        log(f"  {line[:160]}")
     return lines

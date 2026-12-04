@@ -21,30 +21,41 @@ An optional local-model hook can take a shot at "unknown" blocks, but it
 only ever sees a pre-extracted snippet and its answer lands in a separate
 field - rules are never overridden by a model guess.
 """
+
 import re
 
+from .types import Corpus
+
 RULES = [
-    ("designed", r"make: \*\*\* \[TARGET\] Error", "make gates fail by design until a human acts; verify per instance"),
+    (
+        "designed",
+        r"make: \*\*\* \[TARGET\] Error",
+        "make gates fail by design until a human acts; verify per instance",
+    ),
     ("infra", r"retrieved architecture .* does not match", "runner handed out the wrong arch"),
-    ("infra", r"(Could not connect to .*mirror|apt.*Connection failed|Temporary failure resolving)", "package mirror or DNS"),
+    (
+        "infra",
+        r"(Could not connect to .*mirror|apt.*Connection failed|Temporary failure resolving)",
+        "package mirror or DNS",
+    ),
     ("infra", r"(limactl|lima).*(timed out|failed to start)", "CI VM bring-up"),
     ("test", r"^(not ok |#\| FAIL:|\[FAIL\] )", "framework-reported test failure"),
 ]
 
 
-def classify(sig, raw=""):
+def classify(sig: str | None, raw: str = "") -> tuple[str, str]:
     if sig is None:
         return "no-log", "no retrievable log"
     text = sig or raw
     if not text:
         return "unknown", "no framework marker matched"
-    for bucket, pat, why in RULES:
-        if re.search(pat, text):
+    for bucket, pattern, why in RULES:
+        if re.search(pattern, text):
             return bucket, why
     return "unknown", "no rule matched"
 
 
-def classify_all(state):
-    for f in state["flakes"]:
-        f["bucket"], f["why"] = classify(f.get("sig"), f.get("raw", ""))
+def classify_all(state: Corpus) -> Corpus:
+    for flake in state["flakes"]:
+        flake["bucket"], flake["why"] = classify(flake.get("sig"), flake.get("raw", ""))
     return state

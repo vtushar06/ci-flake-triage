@@ -26,12 +26,15 @@ Two guards matter, and both cost real accuracy if dropped:
 What this still cannot see: a failure whose signature has never once been
 re-run to green, and anything with no framework marker at all.
 """
-import re
+
+from collections.abc import Callable
+from typing import Any, cast
 
 from . import gh
 from .classify import classify
-from .extract import INFRA_LINES, MARKERS, normalise
-from .ingest import load_state, save_state
+from .signatures import find_failure, normalise
+from .store import load_state, save_state
+from .types import Corpus, Flake
 
 # a rerun-confirmed flake carries no oracle field in corpora written before
 # this module existed; treat those as the rerun oracle they came from
@@ -39,63 +42,69 @@ RERUN = "rerun"
 CORROBORATED = "corroborated"
 
 
-def oracle_of(flake):
+def oracle_of(flake: Flake) -> str:
     return flake.get("oracle", RERUN)
 
 
-def confirmed_signatures(st):
+def confirmed_signatures(state: Corpus) -> dict[str, int]:
     """Signatures the rerun oracle has proven, minus the designed failures.
 
     Returns {signature: number of distinct runs it was confirmed in}. The
     count is kept because a signature confirmed across several independent
     runs is much stronger evidence than one confirmed once.
     """
-    runs_per_sig = {}
-    for f in st["flakes"]:
-        if oracle_of(f) != RERUN:
+    runs_per_sig: dict[str, set[str]] = {}
+    for flake in state["flakes"]:
+        if oracle_of(flake) != RERUN:
             continue
-        sig = f.get("sig")
+        sig = flake.get("sig")
         if not sig:
             continue
-        if classify(sig, f.get("raw", ""))[0] == "designed":
+        if classify(sig, flake.get("raw", ""))[0] == "designed":
             continue
-        runs_per_sig.setdefault(sig, set()).add(f["run_id"])
+        runs_per_sig.setdefault(sig, set()).add(flake["run_id"])
     return {sig: len(runs) for sig, runs in runs_per_sig.items()}
 
 
-def signature_of(text):
+def signature_of(text: str) -> tuple[str, str]:
     """The failure line for a log, using framework markers only.
 
-    Same rule as extract.py: never a bare grep for "Error", because podman's
+    Same rule as extract: never a bare grep for "Error", because podman's
     negative tests print expected errors that a naive grep reads as failures.
+    The stored raw line is capped at 300 characters before it is normalised,
+    which is what this oracle has always done.
     """
-    for pat in MARKERS + INFRA_LINES:
-        m = re.search(pat, text)
-        if m:
-            raw = m.group(0)[:300]
-            return raw, normalise(raw)
-    return "", ""
+    found = find_failure(text)
+    if not found:
+        return "", ""
+    raw = found[:300]
+    return raw, normalise(raw)
 
 
-def corroborate(limit=None, created=None, min_runs=1, log=print):
+def corroborate(
+    limit: int | None = None,
+    created: str | None = None,
+    min_runs: int = 1,
+    log: Callable[..., None] = print,
+) -> Corpus:
     """Walk runs that were never re-run and match their failures to known flakes.
 
     min_runs raises the bar on the seeding side: with min_runs=2 only
     signatures the rerun oracle confirmed in two or more distinct runs are
     allowed to corroborate anything.
     """
-    st = load_state()
-    repo, wf = st.get("repo"), st.get("workflow")
+    state = load_state()
+    repo, workflow = state.get("repo"), state.get("workflow")
     if not repo:
         raise SystemExit("no corpus yet - run scan first")
 
-    known = {s: n for s, n in confirmed_signatures(st).items() if n >= min_runs}
+    known = {sig: count for sig, count in confirmed_signatures(state).items() if count >= min_runs}
     log(f"{len(known)} rerun-confirmed signatures eligible to corroborate")
     if not known:
-        return st
+        return state
 
-    seen = {(f["run_id"], f["job_id"]) for f in st["flakes"]}
-    wid = _workflow_id(repo, wf)
+    seen = {(flake["run_id"], flake["job_id"]) for flake in state["flakes"]}
+    wid = _workflow_id(repo, cast(str, workflow))
     path = f"repos/{repo}/actions/workflows/{wid}/runs?status=completed"
     if created:
         path += f"&created={created}"
@@ -103,7 +112,7 @@ def corroborate(limit=None, created=None, min_runs=1, log=print):
     scanned = added = nolog = 0
     for run in gh.paginate(path, "workflow_runs"):
         rid = str(run["id"])
-        entry = st["runs"].get(rid)
+        entry = state["runs"].get(rid)
         # only runs the rerun oracle cannot help with, and only failing ones
         if run["run_attempt"] > 1 or run["conclusion"] != "failure":
             continue
@@ -128,7 +137,7 @@ def corroborate(limit=None, created=None, min_runs=1, log=print):
             raw, sig = signature_of(text)
             if not sig or sig not in known:
                 continue
-            st["flakes"].append(
+            state["flakes"].append(
                 {
                     "run_id": rid,
                     "job_id": str(job["id"]),
@@ -143,31 +152,34 @@ def corroborate(limit=None, created=None, min_runs=1, log=print):
             seen.add((rid, str(job["id"])))
             added += 1
 
-        st["runs"].setdefault(rid, {"attempts": run["run_attempt"], "created": run["created_at"][:10]})
-        st["runs"][rid]["corr"] = True
+        state["runs"].setdefault(
+            rid, {"attempts": run["run_attempt"], "created": run["created_at"][:10]}
+        )
+        state["runs"][rid]["corr"] = True
         if scanned % 10 == 0:
-            save_state(st)
+            save_state(state)
             log(f"  {scanned} never-rerun failing runs scanned, {added} corroborated")
 
-    save_state(st)
+    save_state(state)
     log(
         f"done: {scanned} never-rerun failing runs scanned, "
         f"{added} corroborated flakes added, {nolog} jobs had no retrievable log"
     )
-    return st
+    return state
 
 
-def _workflow_id(repo, wf_file):
-    for w in (gh.api(f"repos/{repo}/actions/workflows") or {}).get("workflows", []):
-        if w["path"].endswith("/" + wf_file):
-            return w["id"]
+def _workflow_id(repo: str, wf_file: str) -> Any:
+    for workflow in (gh.api(f"repos/{repo}/actions/workflows") or {}).get("workflows", []):
+        if workflow["path"].endswith("/" + wf_file):
+            return workflow["id"]
     raise SystemExit(f"workflow {wf_file} not found in {repo}")
 
 
-def summary(st=None):
+def summary(state: Corpus | None = None) -> dict[str, int]:
     """Counts per oracle, so the two are never reported as one number."""
-    st = st or load_state()
+    loaded = state if state is not None else load_state()
     out = {RERUN: 0, CORROBORATED: 0}
-    for f in st["flakes"]:
-        out[oracle_of(f)] = out.get(oracle_of(f), 0) + 1
+    for flake in loaded["flakes"]:
+        which = oracle_of(flake)
+        out[which] = out.get(which, 0) + 1
     return out

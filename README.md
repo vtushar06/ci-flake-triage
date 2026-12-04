@@ -28,20 +28,43 @@ match     candidate links to open flake-labelled issues, with the basis stated
 report    known-flakes.md (everything) and weekly.md (last 7 days)
 ```
 
+## install
+
+Python 3.11 or newer, and a logged-in `gh`. The package has no runtime dependencies.
+
+```
+python3 -m pip install -e ".[dev]"
+```
+
+That puts `flaketriage` on your path and installs the linters and the test runner.
+`python3 -m flaketriage` still works. `python3 -m pip install .` is the tool without
+the dev extra.
+
+State is the current directory (`data/corpus.json`, `reports/`), unless you pass
+`--data-dir` or set `FLAKETRIAGE_HOME`. A `causes.json` or `classify.txt` in that
+directory overrides the copy shipped in the package.
+
 ## run it
 
 ```
-python3 -m flaketriage scan podman-container-tools/podman ci.yml
-python3 -m flaketriage extract
-python3 -m flaketriage report
-python3 -m flaketriage weekly
-python3 -m flaketriage propose            # draft issue comments - never posts
-python3 -m flaketriage journal <job-id>   # fetch the job's systemd journal artifact
-python3 -m flaketriage diff <job-id>      # lines only in the failing attempt
-python3 -m flaketriage analyze            # model verdicts - optional, local by default
-python3 -m flaketriage check "<test name>"   is this a known flake?
-python3 -m flaketriage eval               # measure the model against hand labels
+flaketriage scan podman-container-tools/podman ci.yml
+flaketriage extract
+flaketriage corroborate          # known flakes in runs nobody re-ran
+flaketriage report
+flaketriage weekly
+flaketriage propose              # draft issue comments - never posts
+flaketriage journal <job-id>     # fetch the job's systemd journal artifact
+flaketriage diff <job-id>        # lines only in the failing attempt
+flaketriage analyze              # model verdicts - optional, local by default
+flaketriage check "<test name>"  # is this a known flake?
+flaketriage eval                 # measure the model against hand labels
 ```
+
+`flaketriage --version` prints the version. `-h` exits 0. A bad invocation exits 2.
+A failed GitHub request prints the reason and exits 1.
+
+`scan` takes `--limit` and `--created A..B`. `extract --retry-no-log` queues logs
+that were filed as missing. `report --no-issues` skips the issue query.
 
 `diff` is the piece nothing else in the survey had: every confirmed flake has both a failing and
 a passing log for the same job on the same commit, so the lines unique to the failing attempt are
@@ -50,7 +73,7 @@ concurrent-rmi flake. `analyze` feeds exactly that (or the context block) to a s
 stores the verdict in its own field; docs/tuning.md is how a maintainer changes its behaviour and
 knows whether the change helped.
 
-Needs python3 and a logged-in `gh`, nothing else. Read-only against GitHub - there is no code
+Needs Python 3.11 or newer and a logged-in `gh`, nothing else. Read-only against GitHub - there is no code
 path in this package that can post. State lives in `data/corpus.json` and scanning is
 incremental, so after the first pass a daily run only touches new runs.
 
@@ -58,7 +81,7 @@ It runs itself: `.github/workflows/triage.yml` does the scan daily, runs the tes
 commits the refreshed corpus and reports back to the repo, so `reports/` on the default branch is
 always current.
 
-Tests: `python3 -m unittest discover tests`. The fixtures are real log shapes, including the
+Tests: `pytest`. They do not call `gh` or the network. The fixtures are real log shapes, including the
 negative-test trap that once produced a confident wrong answer.
 
 `journal` exists because the job log can point the wrong way (see below) - it turns the
@@ -110,6 +133,7 @@ field that never overrides a rule. Cheap enough to run locally, controllable, an
 ## files
 
 - `flaketriage/` - the package, stdlib only
+- `flaketriage/resources/` - the cause list and the classify prompt, bundled with the package
 - `data/corpus.json` - full scan state, every confirmed flake with job, date and signature; buckets are derived at report time
 - `reports/known-flakes.md` - generated: every signature bucketed, with issue candidates
 - `reports/weekly.md` - generated: the last seven days

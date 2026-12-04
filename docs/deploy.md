@@ -13,5 +13,6 @@ The model stage is optional and off by default. To enable it anywhere:
     FLAKETRIAGE_MODEL       model name (default qwen2.5:3b)
     FLAKETRIAGE_MODEL_KEY   only for hosted endpoints
 
-Local setup: install ollama, `ollama pull qwen2.5:3b`, done. Everything else is python3 plus a
-logged-in `gh`. There is no service, no database, no queue - state is one JSON file.
+Local setup: Python 3.11 or newer, `python3 -m pip install -e ".[dev]"`, and a logged-in `gh`.
+The model stage is optional: install ollama and `ollama pull qwen2.5:3b` to enable it. There is
+no service, no database, no queue - state is one JSON file.

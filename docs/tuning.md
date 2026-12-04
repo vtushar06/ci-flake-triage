@@ -2,17 +2,17 @@
 
 Everything a maintainer would tune lives outside the code:
 
-- `prompts/classify.txt` - the classification prompt. `{causes}` and `{evidence}` are filled in
+- `flaketriage/resources/classify.txt` - the classification prompt. `{causes}` and `{evidence}` are filled in
   at run time.
-- `config/causes.json` - the label set with one line of meaning each. Add a cause here and it is
+- `flaketriage/resources/causes.json` - the label set with one line of meaning each. Add a cause here and it is
   immediately allowed; the model's answers are validated against this list and anything outside
-  it becomes an explicit unknown.
+  it becomes an explicit unknown. A file of the same name in the data directory overrides the bundled copy.
 - `data/labels.json` - blind hand labels, signature to cause. Written from the evidence before
   seeing any model output, so the eval means something.
 
 The loop:
 
-    edit prompts/classify.txt or config/causes.json
+    edit flaketriage/resources/classify.txt or flaketriage/resources/causes.json
     python3 -m flaketriage eval
 
 eval prints agreement against the hand labels, per-miss, with the confusion pairs. If the number
