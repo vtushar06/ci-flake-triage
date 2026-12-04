@@ -10,18 +10,20 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from .profile import active
 from .store import load_state
 
 
 def _norm(text: str) -> str:
-    """lowercase, collapse whitespace, drop the bats numbering noise so a
-    pasted 'not ok 212 |220| podman healthcheck' matches the stored sig."""
+    """Lowercase, drop the profile's query noise, keep letters and digits.
+
+    Podman's strips remove the bats numbering, so a pasted
+    ``not ok 212 |220| podman healthcheck in 15635ms`` matches the stored
+    ``not ok |N| podman healthcheck``.
+    """
     text = text.lower()
-    # bats prefixes come in two shapes: raw from a log ("not ok 212 |220| ")
-    # and already normalised by extract ("not ok |N| "). strip both.
-    text = re.sub(r"^\s*(not ok|ok)\b\s*\d*\s*", "", text)
-    text = re.sub(r"\|[^|]{0,6}\|", " ", text)
-    text = re.sub(r"\bin \d+ms\b", " ", text)
+    for pattern in active().query_strips:
+        text = pattern.sub(" ", text)
     text = re.sub(r"[^a-z0-9]+", " ", text)
     return " ".join(text.split())
 

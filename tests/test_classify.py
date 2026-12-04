@@ -29,3 +29,28 @@ class TestClassify(unittest.TestCase):
         raw = "Fatal error: retrieved architecture x86_64 does not match target architecture arm64"
         bucket, _why = classify("", raw=raw)
         self.assertEqual(bucket, "infra")
+
+    def test_mirror_dns_and_lima_are_infra(self) -> None:
+        self.assertEqual(classify("", raw="Could not connect to the mirror")[0], "infra")
+        self.assertEqual(
+            classify("", raw="E: Temporary failure resolving 'deb.debian.org'")[0], "infra"
+        )
+        self.assertEqual(classify("", raw="apt-get: Connection failed")[0], "infra")
+        self.assertEqual(classify("", raw="limactl start timed out")[0], "infra")
+
+    def test_other_make_statuses_are_the_same_gate(self) -> None:
+        self.assertEqual(classify("make: *** [TARGET] Error 56")[0], "designed")
+        self.assertEqual(classify("make: *** [TARGET] Error 60")[0], "designed")
+
+    def test_missing_log_ignores_raw_text(self) -> None:
+        bucket, why = classify(None, raw="not ok 1 |2| podman healthcheck")
+        self.assertEqual(bucket, "no-log")
+        self.assertEqual(why, "no retrievable log")
+
+    def test_classify_all_writes_bucket_and_why(self) -> None:
+        from flaketriage.classify import classify_all
+
+        state = {"flakes": [{"sig": "not ok |N| podman healthcheck", "raw": ""}]}
+        classify_all(state)  # type: ignore[arg-type]
+        self.assertEqual(state["flakes"][0]["bucket"], "test")
+        self.assertEqual(state["flakes"][0]["why"], "framework-reported test failure")

@@ -1,0 +1,80 @@
+# podman — the rules this tool was built with.
+#
+# Markers are tried in order against the whole log. The first pattern that
+# matches is the failure; an infrastructure line is used only when none
+# matched, so a negative test's "Error:" line never becomes a signature.
+#
+# Masks here run before the shared ones (uuid, durations, hashes, addresses).
+# The "in <N>ms" strip has to be one of them: if the shared duration mask
+# saw it first, "podman healthcheck in 15635ms" and the same test "in 9008ms"
+# would be stored as two flakes.
+#
+# Rules see the masked signature. "designed" is the tests-included gate,
+# which fails until a maintainer labels the PR and re-runs it.
+
+issue_label = "flakes"
+
+stopwords = ["podman", "test", "tests", "the", "and", "with", "for", "not"]
+
+markers = [
+  'not ok [0-9]+ .*', # bats
+  '#\| FAIL: .*', # bats helper detail
+  '\[FAIL\] .*', # ginkgo
+  'make: \*\*\* \[[^\]]*\] Error [0-9]+', # make target
+]
+
+infra_lines = [
+  'retrieved architecture .* does not match.*',
+  '(?:Could not connect to .*mirror|Temporary failure resolving).*',
+  '(?:limactl|lima).*(?:timed out|failed to start).*',
+]
+
+# Applied to the lowercased text in `check` before it keeps only letters
+# and digits, so a pasted "not ok 212 |220| ... in 15635ms" matches the
+# stored "not ok |N| ..." signature.
+query_strips = [
+  '^\s*(not ok|ok)\b\s*\d*\s*',
+  '\|[^|]{0,6}\|',
+  '\bin \d+ms\b',
+]
+
+[[masks]]
+pattern = '\s+in \d+ms$'
+replace = ''
+
+[[masks]]
+pattern = '^not ok \d+ '
+replace = 'not ok '
+
+[[masks]]
+pattern = '\|\d+\|'
+replace = '|N|'
+
+[[masks]]
+pattern = '\[\d+\]'
+replace = '[N]'
+
+[[rules]]
+bucket = "designed"
+pattern = 'make: \*\*\* \[TARGET\] Error'
+why = "make gates fail by design until a human acts; verify per instance"
+
+[[rules]]
+bucket = "infra"
+pattern = 'retrieved architecture .* does not match'
+why = "runner handed out the wrong arch"
+
+[[rules]]
+bucket = "infra"
+pattern = '(Could not connect to .*mirror|apt.*Connection failed|Temporary failure resolving)'
+why = "package mirror or DNS"
+
+[[rules]]
+bucket = "infra"
+pattern = '(limactl|lima).*(timed out|failed to start)'
+why = "CI VM bring-up"
+
+[[rules]]
+bucket = "test"
+pattern = '^(not ok |#\| FAIL:|\[FAIL\] )'
+why = "framework-reported test failure"

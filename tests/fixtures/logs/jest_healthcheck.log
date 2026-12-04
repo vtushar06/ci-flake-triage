@@ -1,0 +1,20 @@
+2026-03-12T14:22:01.1000000Z FAIL src/healthcheck.test.js
+2026-03-12T14:22:01.2000000Z   ● healthcheck › reports ready within the timeout
+2026-03-12T14:22:01.3000000Z 
+2026-03-12T14:22:01.4000000Z     expect(received).toBe(expected) // Object.is equality
+2026-03-12T14:22:01.5000000Z 
+2026-03-12T14:22:01.6000000Z     Expected: "ready"
+2026-03-12T14:22:01.7000000Z     Received: "starting"
+2026-03-12T14:22:01.8000000Z 
+2026-03-12T14:22:01.9000000Z       17 |     const status = await waitForReady();
+2026-03-12T14:22:02.0000000Z     > 18 |     expect(status).toBe("ready");
+2026-03-12T14:22:02.1000000Z          |                    ^
+2026-03-12T14:22:02.2000000Z       19 |   });
+2026-03-12T14:22:02.3000000Z 
+2026-03-12T14:22:02.4000000Z       at Object.toBe (src/healthcheck.test.js:18:20)
+2026-03-12T14:22:02.5000000Z 
+2026-03-12T14:22:02.6000000Z Test Suites: 1 failed, 1 total
+2026-03-12T14:22:02.7000000Z Tests:       1 failed, 3 passed, 4 total
+2026-03-12T14:22:02.8000000Z Snapshots:   0 total
+2026-03-12T14:22:02.9000000Z Time:        1.204 s
+2026-03-12T14:22:03.0000000Z Ran all test suites matching /healthcheck/i.

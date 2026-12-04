@@ -10,23 +10,18 @@ import re
 from typing import Any
 
 from . import gh
+from .profile import active
 
 
 def _tokens(text: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9_]{3,}", (text or "").lower())) - {
-        "podman",
-        "test",
-        "tests",
-        "the",
-        "and",
-        "with",
-        "for",
-        "not",
-    }
+    return set(re.findall(r"[a-z0-9_]{3,}", (text or "").lower())) - active().stopwords
 
 
-def fetch_issues(repo: str | None, label: str = "flakes") -> list[dict[str, Any]]:
-    # the issues endpoint returns a bare list, so page manually
+def fetch_issues(repo: str | None, label: str | None = None) -> list[dict[str, Any]]:
+    # the issues endpoint returns a bare list, so page manually.
+    # the label is the profile's unless the caller names one.
+    if label is None:
+        label = active().issue_label
     out = []
     page = 1
     while True:

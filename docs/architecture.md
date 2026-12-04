@@ -27,7 +27,8 @@ Stages, each a module, each runnable alone:
              log for the same job on the same commit. diff them. races,
              infra blips and network timeouts separate here, before any
              model sees anything.
-    classify rules first (test/designed/infra/no-log/unknown), from config.
+    classify rules first (test/designed/infra/no-log/unknown), from the
+             active profile.
     analyze  (model, optional) a small model reads the pre-extracted block
              or the attempt diff - never a raw 1000-line log - and returns
              {cause, confidence, deciding_line}. stored in its own field,
@@ -46,9 +47,12 @@ Design decisions and the mistakes behind them:
 - issue matches are candidates - 6 of 16 name matches moved when logs were opened.
 - similar signatures are suggested as families, never merged - a measured 0.90 merge joined
   genuinely different tests.
-- prompts and cause buckets live in files (flaketriage/resources/), because maintainers must be able
-  to tweak both without touching code, and an eval command must tell them whether the tweak
-  helped.
+- framework markers, classify rules, normalisation masks, the issue label and the match
+  stopwords live in a profile under flaketriage/resources/profiles/. flaketriage.toml in the
+  workspace picks it; with no file the podman profile is used, and that profile is the behaviour
+  this tool had when the rules were still in the code. docs/profiles.md is the schema. prompts
+  and cause buckets live in flaketriage/resources/ too, and eval is how a maintainer knows a
+  prompt tweak helped.
 - provider-agnostic model client, local default. the hosted free option evaluated for this
   (GitHub Models) was fully retired on 2026-07-30, discovered live as an HTTP 410 mid-build -
   the dependency-risk argument for local-first made real, with a date on it.
