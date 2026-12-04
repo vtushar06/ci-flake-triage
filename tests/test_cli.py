@@ -40,7 +40,7 @@ class TestApiErrorReporting(unittest.TestCase):
 
 def test_version_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["--version"]) == 0
-    assert capsys.readouterr().out.strip() == "flaketriage 0.1.0"
+    assert capsys.readouterr().out.strip() == "flaketriage 0.2.0"
 
 
 def test_help_exits_0(capsys: pytest.CaptureFixture[str]) -> None:

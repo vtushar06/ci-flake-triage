@@ -1,0 +1,7 @@
+# Discussions are off, and not every report is a bug or a signature,
+# so blank issues stay enabled. Security reports use the contact link.
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/vtushar06/ci-flake-triage/security/advisories/new
+    about: Private report for a token leak or a GitHub write. See SECURITY.md.

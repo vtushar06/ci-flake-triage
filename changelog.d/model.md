@@ -1,5 +1,0 @@
-- The model client reads its URL, name and key when it is called. An endpoint that cannot be reached makes `analyze` and `eval` exit 1 and print `model unavailable`, with no traceback, and verdicts already written stay written.
-- `analyze --evidence auto|context|diff` prefers the attempt diff when both logs are still there, otherwise the context block, and records which one a verdict used. `auto` is the default. A run that stops early keeps the verdicts it finished.
-- A cause other than unknown is kept only when its quote is non-empty and appears in the evidence. Confidence has to be high, medium or low.
-- `eval` scores verdict pairs with per-class precision and recall, prints the evidence used on each row, and `--json` prints the same result. It defaults to the context block so it still runs after the logs expire.
-- Journal download chooses the zip member by name. It already took the earliest artifact, and it reports an expired artifact instead of writing a file.

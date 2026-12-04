@@ -1,4 +1,0 @@
-- The tool installs with pip. `flaketriage` is a command, and `python -m flaketriage` still works.
-- State is read from `--data-dir`, then `FLAKETRIAGE_HOME`, then the current directory, so an install does not write inside site-packages.
-- The cause list and the classify prompt ship inside the package. A same-named file in the data directory overrides the bundled copy.
-- Lint, types and tests run on Python 3.11, 3.12 and 3.13 for every push to main and every pull request.

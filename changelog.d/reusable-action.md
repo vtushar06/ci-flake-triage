@@ -1,2 +1,0 @@
-- `action.yml` is a composite action. Another repository can pin it, and the action installs that revision and runs the flaketriage commands you list. The token is passed only as `GH_TOKEN`.
-- `.github/workflows/action-smoke.yml` runs `report --no-issues` against a copy of the committed corpus and does not call GitHub. `docs/action.md` describes the inputs, and `examples/workflows/flake-triage.yml` is a workflow to copy.

@@ -1,0 +1,35 @@
+# Version updates only. There is no runtime dependency: the pip entry is the
+# dev extra in pyproject.toml (ruff, mypy, pytest, pytest-cov).
+# Times stay off the hour, same reason as .github/workflows/triage.yml.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:17"
+      timezone: UTC
+    open-pull-requests-limit: 5
+    commit-message:
+      # "deps: bump ..." matches the area: summary commit style.
+      prefix: deps
+    groups:
+      actions:
+        patterns:
+          - "*"
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:47"
+      timezone: UTC
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: deps
+      prefix-development: deps
+    groups:
+      dev-tools:
+        patterns:
+          - "*"

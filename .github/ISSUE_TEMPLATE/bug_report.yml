@@ -1,0 +1,73 @@
+name: Bug report
+description: flaketriage did the wrong thing. Not a signature in the watched project.
+title: "bug: "
+labels:
+  - bug
+assignees:
+  - vtushar06
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for a defect in the tool.
+
+        A wrong bucket or a missing signature belongs on the Flake signature
+        form. A failure in the project you scanned belongs on that project's
+        tracker.
+
+        Do not paste GH_TOKEN, GITHUB_TOKEN, PODMAN_READ_TOKEN,
+        FLAKETRIAGE_MODEL_KEY, or a full job log.
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      description: The argv you ran, for example `flaketriage report --no-issues`.
+      placeholder: flaketriage extract --retry-no-log
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      description: Output of `python3 --version`. Requires 3.11 or newer.
+      placeholder: Python 3.12.3
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you ran it
+      options:
+        - editable install from a checkout
+        - installed wheel
+        - python -m flaketriage from a checkout, package not installed
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Exit code, the message it printed, and a traceback if there was one.
+    validations:
+      required: true
+  - type: input
+    id: data_dir
+    attributes:
+      label: Data directory
+      description: "--data-dir, FLAKETRIAGE_HOME, or the current directory."
+      placeholder: /path/to/workspace
+    validations:
+      required: false
+  - type: checkboxes
+    id: secrets
+    attributes:
+      label: Secrets
+      options:
+        - label: I did not paste a token, a model key, or a full job log.
+          required: true

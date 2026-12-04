@@ -1,0 +1,96 @@
+name: Flake signature
+description: A signature the report got wrong, or a real flake missing from the list.
+title: "flake: "
+assignees:
+  - vtushar06
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this when the corpus or the report mishandles a signature.
+        A negative test that became a flake, or a designed failure counted
+        as a test, belongs here.
+
+        File a bug in the watched project on that project's tracker.
+        Paste the failure line only, not the job log, and do not paste a token.
+  - type: input
+    id: upstream
+    attributes:
+      label: Watched repository
+      description: owner/repo the corpus was scanned from.
+      placeholder: podman-container-tools/podman
+    validations:
+      required: true
+  - type: input
+    id: workflow
+    attributes:
+      label: Workflow file
+      placeholder: ci.yml
+    validations:
+      required: true
+  - type: input
+    id: signature
+    attributes:
+      label: Signature
+      description: The normalised signature, or the raw failure line if you have no signature.
+      placeholder: "not ok |N| podman healthcheck"
+    validations:
+      required: true
+  - type: dropdown
+    id: bucket
+    attributes:
+      label: Bucket the tool assigned
+      description: Pick "not classified" if you are reporting a miss.
+      options:
+        - test
+        - designed
+        - infra
+        - no-log
+        - unknown
+        - not classified
+    validations:
+      required: true
+  - type: dropdown
+    id: expected_bucket
+    attributes:
+      label: Bucket you expected
+      options:
+        - test
+        - designed
+        - infra
+        - no-log
+        - unknown
+        - should not be a flake
+    validations:
+      required: true
+  - type: input
+    id: job_id
+    attributes:
+      label: Job id
+      description: One job_id from the corpus, so the log can be fetched again.
+      placeholder: "94161435950"
+    validations:
+      required: false
+  - type: textarea
+    id: line
+    attributes:
+      label: Failure line
+      description: The framework marker line only, not the surrounding log.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why this is wrong
+      description: |-
+        For a designed failure, name the gate it waits on.
+        For a negative test, the error text is expected output.
+    validations:
+      required: true
+  - type: checkboxes
+    id: secrets
+    attributes:
+      label: Secrets
+      options:
+        - label: I did not paste a token, a model key, or a full job log.
+          required: true

@@ -1,1 +1,0 @@
-- `flaketriage export` writes each known flake signature as JUnit, CSV, SARIF 2.1.0, or JSON (`--since`, `-o`).

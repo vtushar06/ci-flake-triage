@@ -1,0 +1,18 @@
+# revs are the == pins in pyproject.toml [project.optional-dependencies] dev.
+# change this file when those pins change. do not edit pyproject.toml from here.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      # id ruff runs `ruff check`. ruff-check is the same entry at this rev.
+      - id: ruff
+      - id: ruff-format
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v2.4.1
+    hooks:
+      - id: mypy
+        # the mirror's default args add --ignore-missing-imports, which CI's
+        # `mypy` does not. empty args drop that. pass_filenames false so the
+        # command is `mypy` and tool.mypy.files selects the package.
+        args: []
+        pass_filenames: false

@@ -1,0 +1,57 @@
+name: CodeQL
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    # not on the hour - github drops on-the-hour scheduled jobs under load
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+
+# The analyze job sets its own token. A scan can be replaced; the daily
+# triage job cannot, because cancelling that one drops a corpus commit.
+concurrency:
+  group: "codeql-${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze Python
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # actions: read is required while this repository is private.
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Interpreted Python: nothing to compile, so build-mode is none.
+          - language: python
+            build-mode: none
+    steps:
+      - name: Checkout repository
+        # same major as .github/workflows/ci.yml
+        uses: actions/checkout@v5
+
+      - name: Initialize CodeQL
+        # major tag on purpose: GitHub ships CodeQL CLI updates inside v4.
+        # a pinned sha goes stale when those server-side flags move.
+        uses: github/codeql-action/init@v4
+        with:
+          languages: "${{ matrix.language }}"
+          build-mode: "${{ matrix.build-mode }}"
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
+          # The queries run either way. Uploading the SARIF needs GitHub Code
+          # Security, which this private repository does not have, so the
+          # upload API rejects it and fails the job. A public repository can
+          # upload without that license.
+          upload: "${{ github.event.repository.visibility == 'public' && 'always' || 'never' }}"

@@ -200,3 +200,10 @@ token, and a workflow to copy are in `docs/action.md`.
 `flaketriage dashboard` writes `reports/dashboard.html`, one self-contained page of the
 local corpus: the counts, the buckets, a daily sparkline, and every signature. Click a
 column heading to sort. It does not call GitHub. docs/dashboard.md describes the page.
+
+## security and updates
+
+Report a vulnerability the way `SECURITY.md` describes. Do not put a token or a full
+job log in an issue. `.github/dependabot.yml` opens a weekly pull request for GitHub
+Actions and for the dev tools pinned in `pyproject.toml`.
+
