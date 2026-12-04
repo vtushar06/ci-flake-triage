@@ -534,7 +534,10 @@ def test_editorconfig_follows_the_formatter_and_the_corpus_writer() -> None:
     assert _style("workflow.yml")["indent_size"] == "2"
     assert _style("note.md")["max_line_length"] == "off"
     assert _style("note.md")["indent_size"] == "2"
-    written = re.search(r"json\.dump\([^)]*indent\s*=\s*(\d+)", _read("flaketriage/store.py"))
+    written = re.search(
+        r"json\.dumps\(migrate\(state\), indent=(\d+)",
+        _read("flaketriage/store.py"),
+    )
     assert written is not None
     assert _style("corpus.json")["indent_size"] == written.group(1)
 

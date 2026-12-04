@@ -13,7 +13,7 @@ max_line_length = 100
 [*.{yml,yaml}]
 indent_size = 2
 
-# store.save_state writes json.dump(..., indent=1). An editor that reflows
+# The corpus writer uses json.dumps(..., indent=1). An editor that reflows
 # data/corpus.json would fight the daily commit.
 [*.json]
 indent_size = 1
