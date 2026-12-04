@@ -1,0 +1,63 @@
+# Daily flake triage for the repository this workflow lives in.
+# The cache keeps data/corpus.json so the next scheduled run continues
+# instead of scanning the same history again. Reports are uploaded as an
+# artifact. To keep them in the repository, commit reports/ in a later step.
+# docs/action.md covers a token that can read a different repository.
+
+name: flake triage
+
+on:
+  schedule:
+    # not on the hour - github drops on-the-hour scheduled jobs under load
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+  issues: read
+
+concurrency:
+  group: flake-triage
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Restore the corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/corpus.json
+          key: "flake-corpus-${{ runner.os }}-${{ github.run_id }}"
+          restore-keys: "flake-corpus-${{ runner.os }}-"
+
+      # Pin vtushar06/ci-flake-triage to a full commit SHA you have read.
+      # main is only the readable example; it moves.
+      - name: Triage flakes
+        id: triage
+        uses: vtushar06/ci-flake-triage@main
+        with:
+          repo: "${{ github.repository }}"
+          workflow: ci.yml
+          token: "${{ github.token }}"
+          data-dir: "${{ github.workspace }}"
+          commands: |
+            scan
+            extract
+            report
+            weekly
+            propose
+
+      - name: Upload reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flake-reports
+          path: "${{ steps.triage.outputs['reports-dir'] }}"
+          if-no-files-found: error
