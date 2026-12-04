@@ -1,0 +1,182 @@
+{
+  "repo": "example/repo",
+  "workflow": "ci.yml",
+  "runs": {
+    "101": {
+      "attempts": 2,
+      "created": "2026-11-01"
+    },
+    "102": {
+      "attempts": 2,
+      "created": "2026-11-03"
+    },
+    "103": {
+      "attempts": 1,
+      "created": "2026-11-10"
+    },
+    "104": {
+      "attempts": 2,
+      "created": "2026-11-28"
+    },
+    "105": {
+      "attempts": 1,
+      "created": "2026-11-30"
+    },
+    "107": {
+      "attempts": 2,
+      "created": "2026-11-29"
+    }
+  },
+  "flakes": [
+    {
+      "run_id": "101",
+      "job_id": 9001,
+      "job": "int local root fedora-current",
+      "date": "2026-11-01",
+      "sig": "not ok |N| podman healthcheck",
+      "raw": "not ok |N| podman healthcheck"
+    },
+    {
+      "run_id": "101",
+      "job_id": "9002",
+      "job": "sys local root fedora-current",
+      "date": "2026-11-01",
+      "sig": "not ok |N| podman healthcheck",
+      "raw": "not ok |N| podman healthcheck"
+    },
+    {
+      "run_id": "104",
+      "job_id": "9401",
+      "job": "sys local root fedora-current",
+      "date": "2026-11-28",
+      "sig": "not ok |N| podman healthcheck",
+      "raw": "not ok |N| podman healthcheck",
+      "model": {
+        "cause": "race",
+        "confidence": "medium",
+        "deciding_line": "read-only file system"
+      }
+    },
+    {
+      "run_id": "105",
+      "job_id": "9501",
+      "job": "macos machine libkrun",
+      "date": "2026-11-30",
+      "sig": "not ok |N| podman healthcheck",
+      "raw": "not ok |N| podman healthcheck",
+      "oracle": "corroborated",
+      "confirmed_in_runs": 2
+    },
+    {
+      "run_id": "104",
+      "job_id": "9402",
+      "job": "int remote root fedora-current",
+      "date": "2026-11-28",
+      "sig": "not ok |N| podman kube play healthcheck",
+      "raw": "not ok |N| podman kube play healthcheck"
+    },
+    {
+      "run_id": "101",
+      "job_id": "9101",
+      "job": "Validate source code changes",
+      "date": "2026-11-01",
+      "sig": "make: *** [TARGET] Error 1",
+      "raw": "make: *** [TARGET] Error 1"
+    },
+    {
+      "run_id": "101",
+      "job_id": "9102",
+      "job": "Validate source code changes",
+      "date": "2026-11-01",
+      "sig": "make: *** [TARGET] Error 1",
+      "raw": "make: *** [TARGET] Error 1"
+    },
+    {
+      "run_id": "101",
+      "job_id": "9103",
+      "job": "Validate source code changes",
+      "date": "2026-11-01",
+      "sig": "make: *** [TARGET] Error 1",
+      "raw": "make: *** [TARGET] Error 1"
+    },
+    {
+      "run_id": "103",
+      "job_id": "9301",
+      "job": "sys local rootless fedora-current",
+      "date": "2026-11-10",
+      "sig": "#| FAIL: timed out waiting for the external containers to appear here",
+      "raw": "#| FAIL: timed out waiting for the external containers to appear here"
+    },
+    {
+      "run_id": "102",
+      "job_id": "9203",
+      "job": "sys remote root fedora-prior",
+      "date": "2026-11-03",
+      "sig": "not ok |N| podman mount - basic test",
+      "raw": "not ok |N| podman mount - basic test"
+    },
+    {
+      "run_id": "102",
+      "job_id": "9204",
+      "job": "sys remote root fedora-prior",
+      "date": "2026-11-03",
+      "sig": "not ok |N| podman stop - basic test",
+      "raw": "not ok |N| podman stop - basic test"
+    },
+    {
+      "run_id": "102",
+      "job_id": "9205",
+      "job": "unit root fedora-current",
+      "date": "2026-11-03",
+      "sig": "not ok |N| use `curl` | [x](y)",
+      "raw": "not ok |N| use `curl` | [x](y)"
+    },
+    {
+      "run_id": "102",
+      "job_id": "9206",
+      "job": "windows machine wsl",
+      "date": "2026-11-03",
+      "sig": "retrieved architecture x86_64 does not match target architecture arm64",
+      "raw": "retrieved architecture x86_64 does not match target architecture arm64"
+    },
+    {
+      "run_id": "103",
+      "job_id": "9302",
+      "job": "apiv2 rootless fedora-current",
+      "date": "2026-11-10",
+      "sig": ""
+    },
+    {
+      "run_id": "104",
+      "job_id": "9403",
+      "job": "windows installer hyperv",
+      "date": "2026-11-28",
+      "sig": null,
+      "no_log": true
+    },
+    {
+      "run_id": "104",
+      "job_id": "9404",
+      "job": "windows installer wsl",
+      "date": "2026-11-28",
+      "sig": null,
+      "no_log": true
+    },
+    {
+      "run_id": "107",
+      "job_id": "9701",
+      "job": "sys local root debian-sid",
+      "date": "2026-11-29",
+      "sig": null,
+      "no_log": true
+    },
+    {
+      "run_id": "105",
+      "job_id": "9502",
+      "job": "int local root debian-sid",
+      "date": "2026-11-30",
+      "sig": null,
+      "no_log": true
+    }
+  ]
+}
