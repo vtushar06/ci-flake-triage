@@ -28,18 +28,17 @@ re-run to green, and anything with no framework marker at all.
 """
 
 from collections.abc import Callable
-from typing import Any, cast
 
 from . import gh
 from .classify import classify
+from .extract import log_unavailable
 from .signatures import find_failure, normalise
-from .store import load_state, save_state
+from .store import CORROBORATED, RERUN, load_state, save_state
 from .types import Corpus, Flake
 
 # a rerun-confirmed flake carries no oracle field in corpora written before
-# this module existed; treat those as the rerun oracle they came from
-RERUN = "rerun"
-CORROBORATED = "corroborated"
+# this module existed; treat those as the rerun oracle they came from.
+# The strings live in store so the migration and this oracle agree.
 
 
 def oracle_of(flake: Flake) -> str:
@@ -103,76 +102,78 @@ def corroborate(
     if not known:
         return state
 
-    seen = {(flake["run_id"], flake["job_id"]) for flake in state["flakes"]}
-    wid = _workflow_id(repo, cast(str, workflow))
-    path = f"repos/{repo}/actions/workflows/{wid}/runs?status=completed"
-    if created:
-        path += f"&created={created}"
-
+    seen = {(str(flake["run_id"]), str(flake["job_id"])) for flake in state["flakes"]}
     scanned = added = nolog = 0
-    for run in gh.paginate(path, "workflow_runs"):
-        rid = str(run["id"])
-        entry = state["runs"].get(rid)
-        # only runs the rerun oracle cannot help with, and only failing ones
-        if run["run_attempt"] > 1 or run["conclusion"] != "failure":
-            continue
-        if entry and entry.get("corr"):
-            continue  # incremental: already corroborate-scanned
-        if limit and scanned >= limit:
-            break
-        scanned += 1
+    try:
+        wid = gh.workflow_id(repo, workflow or "")
+        path = f"repos/{repo}/actions/workflows/{wid}/runs?status=completed"
+        if created:
+            path += f"&created={created}"
+        for run in gh.paginate(path, "workflow_runs"):
+            rid = str(run["id"])
+            entry = state["runs"].get(rid)
+            # only runs the rerun oracle cannot help with, and only failing ones
+            if run["run_attempt"] > 1 or run["conclusion"] != "failure":
+                continue
+            if entry and entry.get("corr"):
+                continue  # incremental: already corroborate-scanned
+            if limit and scanned >= limit:
+                break
 
-        for job in gh.paginate(f"repos/{repo}/actions/runs/{rid}/jobs", "jobs"):
-            if job["conclusion"] != "failure":
-                continue
-            # aggregate gate jobs go red whenever any real job does
-            if job["name"].lower().startswith("total "):
-                continue
-            if (rid, str(job["id"])) in seen:
-                continue
-            text = gh.api_text(f"repos/{repo}/actions/jobs/{job['id']}/logs")
-            if not text or len(text) < 1000:
-                nolog += 1
-                continue
-            raw, sig = signature_of(text)
-            if not sig or sig not in known:
-                continue
-            state["flakes"].append(
-                {
-                    "run_id": rid,
-                    "job_id": str(job["id"]),
-                    "job": job["name"],
-                    "date": run["created_at"][:10],
-                    "raw": raw,
-                    "sig": sig,
-                    "oracle": CORROBORATED,
-                    "confirmed_in_runs": known[sig],
-                }
+            # held until every job on this run has been read, so a failure
+            # halfway does not mark the run done or keep a partial flake
+            pending: list[Flake] = []
+            missed = 0
+            for job in gh.paginate(f"repos/{repo}/actions/runs/{rid}/jobs", "jobs"):
+                if job["conclusion"] != "failure":
+                    continue
+                # aggregate gate jobs go red whenever any real job does
+                if job["name"].lower().startswith("total "):
+                    continue
+                job_id = str(job["id"])
+                if (rid, job_id) in seen:
+                    continue
+                text = gh.api_text(f"repos/{repo}/actions/jobs/{job_id}/logs")
+                if text is None or log_unavailable(text):
+                    missed += 1
+                    continue
+                raw, sig = signature_of(text)
+                if not sig or sig not in known:
+                    continue
+                pending.append(
+                    {
+                        "run_id": rid,
+                        "job_id": job_id,
+                        "job": job["name"],
+                        "date": run["created_at"][:10],
+                        "raw": raw,
+                        "sig": sig,
+                        "oracle": CORROBORATED,
+                        "confirmed_in_runs": known[sig],
+                    }
+                )
+
+            state["flakes"].extend(pending)
+            for record in pending:
+                seen.add((rid, str(record["job_id"])))
+            added += len(pending)
+            nolog += missed
+            state["runs"].setdefault(
+                rid, {"attempts": run["run_attempt"], "created": run["created_at"][:10]}
             )
-            seen.add((rid, str(job["id"])))
-            added += 1
+            state["runs"][rid]["corr"] = True
+            scanned += 1
+            if scanned % 10 == 0:
+                save_state(state)
+                log(f"  {scanned} never-rerun failing runs scanned, {added} corroborated")
+    finally:
+        save_state(state)
 
-        state["runs"].setdefault(
-            rid, {"attempts": run["run_attempt"], "created": run["created_at"][:10]}
-        )
-        state["runs"][rid]["corr"] = True
-        if scanned % 10 == 0:
-            save_state(state)
-            log(f"  {scanned} never-rerun failing runs scanned, {added} corroborated")
-
-    save_state(state)
     log(
         f"done: {scanned} never-rerun failing runs scanned, "
         f"{added} corroborated flakes added, {nolog} jobs had no retrievable log"
     )
     return state
-
-
-def _workflow_id(repo: str, wf_file: str) -> Any:
-    for workflow in (gh.api(f"repos/{repo}/actions/workflows") or {}).get("workflows", []):
-        if workflow["path"].endswith("/" + wf_file):
-            return workflow["id"]
-    raise SystemExit(f"workflow {wf_file} not found in {repo}")
 
 
 def summary(state: Corpus | None = None) -> dict[str, int]:

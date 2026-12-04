@@ -1,0 +1,6 @@
+{
+  "jobs": [
+    {"id": 5021, "name": "sys local", "conclusion": "failure"},
+    {"id": 5022, "name": "Total Success", "conclusion": "failure"}
+  ]
+}
