@@ -1,0 +1,55 @@
+name: action smoke
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Stage the committed corpus
+        shell: bash
+        env:
+          STAGING: "${{ runner.temp }}/flake-corpus"
+        run: |
+          if [ -z "${STAGING}" ] || [ "${STAGING}" = "/" ]; then
+            echo "STAGING is not a safe directory" >&2
+            exit 2
+          fi
+          rm -rf "${STAGING}"
+          mkdir -p "${STAGING}/data"
+          cp -a data/. "${STAGING}/data/"
+
+      - name: Report from the committed corpus
+        id: triage
+        uses: ./
+        with:
+          data-dir: "${{ runner.temp }}/flake-corpus"
+          # Not a credential. report --no-issues must not call GitHub, so a
+          # real token would only hide a regression that started fetching issues.
+          token: "offline"
+          commands: report --no-issues
+
+      - name: The offline report was written
+        shell: bash
+        env:
+          STAGING: "${{ runner.temp }}/flake-corpus"
+          REPORTS: "${{ steps.triage.outputs['reports-dir'] }}"
+        run: |
+          test -n "${REPORTS}"
+          test "${REPORTS}" = "${STAGING}/reports"
+          test -s "${REPORTS}/known-flakes.md"
+          test -s "${REPORTS}/known-flakes.json"
+          grep -m 1 -F "podman-container-tools/podman" "${REPORTS}/known-flakes.md"

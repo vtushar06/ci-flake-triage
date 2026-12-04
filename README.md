@@ -188,3 +188,9 @@ marker, and the SARIF shape are in docs/export.md.
 while, each with an expiry date. `flaketriage quarantine check quarantine.toml` exits 1 when a
 row has expired or gone quiet, so a stale skip fails until somebody removes it. The command never
 edits a workflow. See docs/quarantine.md.
+
+## from another repository
+
+`action.yml` is a composite action. It installs this package and runs the commands
+you list, with the corpus in a directory you pass as `--data-dir`. The inputs, the
+token, and a workflow to copy are in `docs/action.md`.
