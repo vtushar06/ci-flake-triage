@@ -168,3 +168,9 @@ and silently answers the wrong question.
 - `docs/verification.md` - the hand-verified triage of the open flake issues
 - `docs/healthcheck-deep-dive.md` - the worked example behind the journal rule
 - `docs/tuning.md`, `docs/evaluation.md` - how the optional model is changed and measured
+
+## trends
+
+`flaketriage trend` compares each signature across rolling UTC weeks and prints which are new,
+rising, steady, or gone quiet. It reads the corpus only. Thresholds and the window length are
+flags; the rules and the JSON shape are in docs/trends.md.
