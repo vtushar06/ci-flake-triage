@@ -1,0 +1,1 @@
+- `flaketriage quarantine` writes an expiring TOML list of signatures whose confirmed-flake rate clears a threshold, and `quarantine check` exits 1 when a row has expired or the signature has gone quiet.

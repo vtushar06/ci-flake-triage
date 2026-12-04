@@ -181,3 +181,10 @@ flags; the rules and the JSON shape are in docs/trends.md.
 signature for another tool to consume. `--since YYYY-MM-DD` keeps flakes on or after
 that UTC day, and `-o FILE` writes a file instead of stdout. Columns, the JUnit flaky
 marker, and the SARIF shape are in docs/export.md.
+
+## quarantine
+
+`flaketriage quarantine` writes a TOML list of signatures that flake often enough to skip for a
+while, each with an expiry date. `flaketriage quarantine check quarantine.toml` exits 1 when a
+row has expired or gone quiet, so a stale skip fails until somebody removes it. The command never
+edits a workflow. See docs/quarantine.md.
