@@ -1,0 +1,280 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "flaketriage",
+          "informationUri": "https://github.com/vtushar06/ci-flake-triage",
+          "rules": [
+            {
+              "id": "flake/ac1c33dbd76b9fcc",
+              "shortDescription": {
+                "text": "odd <img src=x onerror=alert(1)> & \"q\", end"
+              },
+              "fullDescription": {
+                "text": "odd <img src=x onerror=alert(1)> & \"q\", end"
+              },
+              "help": {
+                "text": "no rule matched"
+              },
+              "properties": {
+                "bucket": "unknown"
+              }
+            },
+            {
+              "id": "flake/def0087f24b350d7",
+              "shortDescription": {
+                "text": "not ok |N| podman healthcheck"
+              },
+              "fullDescription": {
+                "text": "not ok |N| podman healthcheck"
+              },
+              "help": {
+                "text": "framework-reported test failure"
+              },
+              "properties": {
+                "bucket": "test"
+              }
+            },
+            {
+              "id": "flake/f9492d70d4a80590",
+              "shortDescription": {
+                "text": "make: *** [TARGET] Error 1"
+              },
+              "fullDescription": {
+                "text": "make: *** [TARGET] Error 1"
+              },
+              "help": {
+                "text": "make gates fail by design until a human acts; verify per instance"
+              },
+              "properties": {
+                "bucket": "designed"
+              }
+            },
+            {
+              "id": "flake/fa9a421c06073274",
+              "shortDescription": {
+                "text": "retrieved architecture amd64 does not match"
+              },
+              "fullDescription": {
+                "text": "retrieved architecture amd64 does not match"
+              },
+              "help": {
+                "text": "runner handed out the wrong arch"
+              },
+              "properties": {
+                "bucket": "infra"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "flake/ac1c33dbd76b9fcc",
+          "ruleIndex": 0,
+          "level": "warning",
+          "kind": "review",
+          "message": {
+            "text": "Confirmed flake, seen 3 times from 2026-06-01 to 2026-08-01 (unknown): odd <img src=x onerror=alert(1)> & \"q\", end"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "https://github.com/acme/widgets/actions/runs/70/job/42"
+                }
+              },
+              "message": {
+                "text": "2026-08-01 unit \"c\""
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 1,
+              "message": {
+                "text": "2026-06-01 rerun unit, a"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "https://github.com/acme/widgets/actions/runs/50/job/40"
+                }
+              }
+            },
+            {
+              "id": 2,
+              "message": {
+                "text": "2026-07-01 corroborated unit, b"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "https://github.com/acme/widgets/actions/runs/60/job/41"
+                }
+              }
+            }
+          ],
+          "hostedViewerUri": "https://github.com/acme/widgets/actions/runs/70/job/42",
+          "partialFingerprints": {
+            "signatureSha256": "ac1c33dbd76b9fcc5d7c5f14a016ec0619b3de621602d8b51b5b632712a157c5"
+          },
+          "properties": {
+            "signature": "odd <img src=x onerror=alert(1)> & \"q\", end",
+            "bucket": "unknown",
+            "why": "no rule matched",
+            "count": 3,
+            "first_seen": "2026-06-01",
+            "last_seen": "2026-08-01",
+            "rerun_count": 2,
+            "corroborated_count": 1,
+            "jobs": [
+              "unit \"c\"",
+              "unit, a",
+              "unit, b"
+            ],
+            "sample_url": "https://github.com/acme/widgets/actions/runs/70/job/42"
+          }
+        },
+        {
+          "ruleId": "flake/def0087f24b350d7",
+          "ruleIndex": 1,
+          "level": "warning",
+          "kind": "review",
+          "message": {
+            "text": "Confirmed flake, seen 2 times from 2026-06-02 to 2026-08-13 (test): not ok |N| podman healthcheck"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "https://github.com/acme/widgets/actions/runs/200/job/20"
+                }
+              },
+              "message": {
+                "text": "2026-08-13 int local"
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 1,
+              "message": {
+                "text": "2026-06-02 rerun int remote"
+              },
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "https://github.com/acme/widgets/actions/runs/100/job/15"
+                }
+              }
+            }
+          ],
+          "hostedViewerUri": "https://github.com/acme/widgets/actions/runs/200/job/20",
+          "partialFingerprints": {
+            "signatureSha256": "def0087f24b350d772c53c00fbe864971d0bc126223731b7522941e5234a6cd1"
+          },
+          "properties": {
+            "signature": "not ok |N| podman healthcheck",
+            "bucket": "test",
+            "why": "framework-reported test failure",
+            "count": 2,
+            "first_seen": "2026-06-02",
+            "last_seen": "2026-08-13",
+            "rerun_count": 1,
+            "corroborated_count": 1,
+            "jobs": [
+              "int local",
+              "int remote"
+            ],
+            "sample_url": "https://github.com/acme/widgets/actions/runs/200/job/20"
+          }
+        },
+        {
+          "ruleId": "flake/f9492d70d4a80590",
+          "ruleIndex": 2,
+          "level": "none",
+          "kind": "informational",
+          "message": {
+            "text": "Designed failure, not a flake, seen 1 time on 2026-07-01 (designed): make: *** [TARGET] Error 1"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "https://github.com/acme/widgets/actions/runs/150/job/30"
+                }
+              },
+              "message": {
+                "text": "2026-07-01 Validate source code changes"
+              }
+            }
+          ],
+          "hostedViewerUri": "https://github.com/acme/widgets/actions/runs/150/job/30",
+          "partialFingerprints": {
+            "signatureSha256": "f9492d70d4a8059018cf9fc96f0dc8c2d4bee6d129b582a000f79dba0f411b66"
+          },
+          "properties": {
+            "signature": "make: *** [TARGET] Error 1",
+            "bucket": "designed",
+            "why": "make gates fail by design until a human acts; verify per instance",
+            "count": 1,
+            "first_seen": "2026-07-01",
+            "last_seen": "2026-07-01",
+            "rerun_count": 1,
+            "corroborated_count": 0,
+            "jobs": [
+              "Validate source code changes"
+            ],
+            "sample_url": "https://github.com/acme/widgets/actions/runs/150/job/30"
+          }
+        },
+        {
+          "ruleId": "flake/fa9a421c06073274",
+          "ruleIndex": 3,
+          "level": "note",
+          "kind": "review",
+          "message": {
+            "text": "Confirmed flake, seen 1 time on 2026-07-15 (infra): retrieved architecture amd64 does not match"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "https://github.com/acme/widgets/actions/runs/160/job/31"
+                }
+              },
+              "message": {
+                "text": "2026-07-15 windows cross"
+              }
+            }
+          ],
+          "hostedViewerUri": "https://github.com/acme/widgets/actions/runs/160/job/31",
+          "partialFingerprints": {
+            "signatureSha256": "fa9a421c0607327482df67f83cfcb341a4ae41ae4d4d3679aedb868963014730"
+          },
+          "properties": {
+            "signature": "retrieved architecture amd64 does not match",
+            "bucket": "infra",
+            "why": "runner handed out the wrong arch",
+            "count": 1,
+            "first_seen": "2026-07-15",
+            "last_seen": "2026-07-15",
+            "rerun_count": 1,
+            "corroborated_count": 0,
+            "jobs": [
+              "windows cross"
+            ],
+            "sample_url": "https://github.com/acme/widgets/actions/runs/160/job/31"
+          }
+        }
+      ],
+      "properties": {
+        "repo": "acme/widgets",
+        "workflow": "ci.yml",
+        "since": null,
+        "omitted_without_signature": 3
+      }
+    }
+  ]
+}

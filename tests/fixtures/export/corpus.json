@@ -1,0 +1,84 @@
+{
+  "repo": "acme/widgets",
+  "workflow": "ci.yml",
+  "flakes": [
+    {
+      "run_id": "200",
+      "job_id": "20",
+      "job": "int local",
+      "date": "2026-08-13",
+      "sig": "not ok |N| podman healthcheck",
+      "oracle": "corroborated",
+      "raw": "not ok 47 |220| podman healthcheck in 9008ms"
+    },
+    {
+      "run_id": "1",
+      "job_id": 10,
+      "job": "gone",
+      "date": "2026-06-01",
+      "sig": null,
+      "no_log": true
+    },
+    {
+      "run_id": "60",
+      "job_id": "41",
+      "job": "unit, b",
+      "date": "2026-07-01",
+      "sig": "odd <img src=x onerror=alert(1)> & \"q\", end",
+      "oracle": "corroborated"
+    },
+    {
+      "run_id": "150",
+      "job_id": "30",
+      "job": "Validate source code changes",
+      "date": "2026-07-01",
+      "sig": "make: *** [TARGET] Error 1",
+      "raw": "make: *** [Makefile:775: tests-included] Error 1"
+    },
+    {
+      "run_id": "2",
+      "job_id": "11",
+      "job": "nomarker",
+      "date": "2026-06-02",
+      "sig": ""
+    },
+    {
+      "run_id": "100",
+      "job_id": 15,
+      "job": "int remote",
+      "date": "2026-06-02",
+      "sig": "not ok |N| podman healthcheck",
+      "raw": "not ok 212 |220| podman healthcheck in 15635ms"
+    },
+    {
+      "run_id": "160",
+      "job_id": "31",
+      "job": "windows cross",
+      "date": "2026-07-15",
+      "sig": "retrieved architecture amd64 does not match",
+      "raw": "retrieved architecture amd64 does not match expected arm64"
+    },
+    {
+      "run_id": "50",
+      "job_id": "40",
+      "job": "unit, a",
+      "date": "2026-06-01",
+      "sig": "odd <img src=x onerror=alert(1)> & \"q\", end"
+    },
+    {
+      "run_id": "3",
+      "job_id": "12",
+      "job": "blank",
+      "date": "2026-06-03",
+      "sig": "   "
+    },
+    {
+      "run_id": "70",
+      "job_id": "42",
+      "job": "unit \"c\"",
+      "date": "2026-08-01",
+      "sig": "odd <img src=x onerror=alert(1)> & \"q\", end",
+      "oracle": "rerun"
+    }
+  ]
+}

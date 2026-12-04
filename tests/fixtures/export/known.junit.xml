@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="flaketriage">
+  <testsuite name="known-flakes" tests="4" failures="0" errors="0" skipped="1" time="0" timestamp="2026-12-04T00:00:00Z">
+    <properties>
+      <property name="repo" value="acme/widgets"/>
+      <property name="workflow" value="ci.yml"/>
+      <property name="since" value=""/>
+      <property name="omitted_without_signature" value="3"/>
+    </properties>
+    <testcase name="odd &lt;img src=x onerror=alert(1)&gt; &amp; &quot;q&quot;, end" classname="flaketriage.unknown" time="0">
+      <properties>
+        <property name="flaky" value="true"/>
+        <property name="bucket" value="unknown"/>
+        <property name="count" value="3"/>
+        <property name="first_seen" value="2026-06-01"/>
+        <property name="last_seen" value="2026-08-01"/>
+        <property name="rerun_count" value="2"/>
+        <property name="corroborated_count" value="1"/>
+        <property name="jobs" value="unit &quot;c&quot;; unit, a; unit, b"/>
+        <property name="sample_url" value="https://github.com/acme/widgets/actions/runs/70/job/42"/>
+      </properties>
+      <flakyFailure message="Confirmed flake, seen 3 times from 2026-06-01 to 2026-08-01" type="unknown">odd &lt;img src=x onerror=alert(1)&gt; &amp; "q", end
+bucket: unknown
+why: no rule matched
+jobs: unit "c"; unit, a; unit, b
+2026-06-01 rerun unit, a https://github.com/acme/widgets/actions/runs/50/job/40
+2026-07-01 corroborated unit, b https://github.com/acme/widgets/actions/runs/60/job/41
+2026-08-01 rerun unit "c" https://github.com/acme/widgets/actions/runs/70/job/42</flakyFailure>
+    </testcase>
+    <testcase name="not ok |N| podman healthcheck" classname="flaketriage.test" time="0">
+      <properties>
+        <property name="flaky" value="true"/>
+        <property name="bucket" value="test"/>
+        <property name="count" value="2"/>
+        <property name="first_seen" value="2026-06-02"/>
+        <property name="last_seen" value="2026-08-13"/>
+        <property name="rerun_count" value="1"/>
+        <property name="corroborated_count" value="1"/>
+        <property name="jobs" value="int local; int remote"/>
+        <property name="sample_url" value="https://github.com/acme/widgets/actions/runs/200/job/20"/>
+      </properties>
+      <flakyFailure message="Confirmed flake, seen 2 times from 2026-06-02 to 2026-08-13" type="test">not ok |N| podman healthcheck
+bucket: test
+why: framework-reported test failure
+jobs: int local; int remote
+2026-06-02 rerun int remote https://github.com/acme/widgets/actions/runs/100/job/15
+2026-08-13 corroborated int local https://github.com/acme/widgets/actions/runs/200/job/20</flakyFailure>
+    </testcase>
+    <testcase name="make: *** [TARGET] Error 1" classname="flaketriage.designed" time="0">
+      <properties>
+        <property name="flaky" value="false"/>
+        <property name="bucket" value="designed"/>
+        <property name="count" value="1"/>
+        <property name="first_seen" value="2026-07-01"/>
+        <property name="last_seen" value="2026-07-01"/>
+        <property name="rerun_count" value="1"/>
+        <property name="corroborated_count" value="0"/>
+        <property name="jobs" value="Validate source code changes"/>
+        <property name="sample_url" value="https://github.com/acme/widgets/actions/runs/150/job/30"/>
+      </properties>
+      <skipped message="Designed failure, not a flake, seen 1 time on 2026-07-01"/>
+      <system-out>make: *** [TARGET] Error 1
+bucket: designed
+why: make gates fail by design until a human acts; verify per instance
+jobs: Validate source code changes
+2026-07-01 rerun Validate source code changes https://github.com/acme/widgets/actions/runs/150/job/30</system-out>
+    </testcase>
+    <testcase name="retrieved architecture amd64 does not match" classname="flaketriage.infra" time="0">
+      <properties>
+        <property name="flaky" value="true"/>
+        <property name="bucket" value="infra"/>
+        <property name="count" value="1"/>
+        <property name="first_seen" value="2026-07-15"/>
+        <property name="last_seen" value="2026-07-15"/>
+        <property name="rerun_count" value="1"/>
+        <property name="corroborated_count" value="0"/>
+        <property name="jobs" value="windows cross"/>
+        <property name="sample_url" value="https://github.com/acme/widgets/actions/runs/160/job/31"/>
+      </properties>
+      <flakyFailure message="Confirmed flake, seen 1 time on 2026-07-15" type="infra">retrieved architecture amd64 does not match
+bucket: infra
+why: runner handed out the wrong arch
+jobs: windows cross
+2026-07-15 rerun windows cross https://github.com/acme/widgets/actions/runs/160/job/31</flakyFailure>
+    </testcase>
+  </testsuite>
+</testsuites>

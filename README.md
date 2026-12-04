@@ -174,3 +174,10 @@ and silently answers the wrong question.
 `flaketriage trend` compares each signature across rolling UTC weeks and prints which are new,
 rising, steady, or gone quiet. It reads the corpus only. Thresholds and the window length are
 flags; the rules and the JSON shape are in docs/trends.md.
+
+## export
+
+`flaketriage export --format junit|csv|sarif|json` writes one record per known flake
+signature for another tool to consume. `--since YYYY-MM-DD` keeps flakes on or after
+that UTC day, and `-o FILE` writes a file instead of stdout. Columns, the JUnit flaky
+marker, and the SARIF shape are in docs/export.md.
