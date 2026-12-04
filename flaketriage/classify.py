@@ -20,27 +20,14 @@ report:
 An optional local-model hook can take a shot at "unknown" blocks, but it
 only ever sees a pre-extracted snippet and its answer lands in a separate
 field - rules are never overridden by a model guess.
+
+The rules themselves live in the active profile. ``no-log`` and the two
+``unknown`` reasons do not: a missing log is counted, not guessed, whichever
+profile is selected.
 """
 
-import re
-
+from .profile import active
 from .types import Corpus
-
-RULES = [
-    (
-        "designed",
-        r"make: \*\*\* \[TARGET\] Error",
-        "make gates fail by design until a human acts; verify per instance",
-    ),
-    ("infra", r"retrieved architecture .* does not match", "runner handed out the wrong arch"),
-    (
-        "infra",
-        r"(Could not connect to .*mirror|apt.*Connection failed|Temporary failure resolving)",
-        "package mirror or DNS",
-    ),
-    ("infra", r"(limactl|lima).*(timed out|failed to start)", "CI VM bring-up"),
-    ("test", r"^(not ok |#\| FAIL:|\[FAIL\] )", "framework-reported test failure"),
-]
 
 
 def classify(sig: str | None, raw: str = "") -> tuple[str, str]:
@@ -49,9 +36,9 @@ def classify(sig: str | None, raw: str = "") -> tuple[str, str]:
     text = sig or raw
     if not text:
         return "unknown", "no framework marker matched"
-    for bucket, pattern, why in RULES:
-        if re.search(pattern, text):
-            return bucket, why
+    for rule in active().rules:
+        if rule.pattern.search(text):
+            return rule.bucket, rule.why
     return "unknown", "no rule matched"
 
 

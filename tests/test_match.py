@@ -1,7 +1,12 @@
 import unittest
+from pathlib import Path
 from typing import ClassVar
 
-from flaketriage.match import match
+import pytest
+from flaketriage.match import fetch_issues, match
+from flaketriage.profile import clear_cache
+
+from tests import fakegh
 
 
 class TestMatch(unittest.TestCase):
@@ -36,3 +41,31 @@ class TestMatch(unittest.TestCase):
         ]
         rows = match({"not ok |N| podman healthcheck timeout in container": 3}, issues)
         self.assertEqual(rows[0]["issue"], 2)
+
+
+def test_profile_supplies_the_stopwords_and_the_issue_label(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    profiles = workspace / "profiles"
+    profiles.mkdir()
+    (profiles / "open.toml").write_text(
+        """\
+issue_label = "ci-flake"
+stopwords = ["the"]
+markers = []
+infra_lines = []
+masks = []
+rules = []
+""",
+        encoding="utf-8",
+    )
+    (workspace / "flaketriage.toml").write_text('profile = "open"\n', encoding="utf-8")
+    clear_cache()
+    # "podman" is a real token once it is not a stopword, so a title that
+    # is only the project name matches. The podman list refuses that.
+    rows = match({"not ok |N| podman": 2}, [{"number": 7, "title": "podman", "body": ""}])
+    assert rows and rows[0]["issue"] == 7
+
+    fake = fakegh.install(monkeypatch, {"repos/acme/widgets/issues": []})
+    assert fetch_issues("acme/widgets") == []
+    assert any("labels=ci-flake" in path for path in fake.paths)

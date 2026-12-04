@@ -1,0 +1,1 @@
+- Failure markers, classify rules, normalisation masks, the issue label and match stopwords come from a TOML profile. `podman` is the default and matches the previous behaviour. `generic` covers pytest, go test, jest and make. Set `profile` in `flaketriage.toml` to switch. See docs/profiles.md.

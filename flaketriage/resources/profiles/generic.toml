@@ -1,0 +1,66 @@
+# generic — pytest, go test, jest, and make.
+#
+# No project policy. The podman "designed" bucket is a gate that fails on
+# purpose until a human labels the PR; a make error here is a failing
+# target, and the rule below says so. A project with a gate of its own
+# should give that rule the "designed" bucket.
+#
+# Patterns are tried in order against the whole log. The jest test line is
+# before the "FAIL <file>" suite line so the signature is the test name
+# when both are present. A bare "Error:" matches nothing.
+
+issue_label = "flakes"
+
+stopwords = [
+  "test",
+  "tests",
+  "the",
+  "and",
+  "with",
+  "for",
+  "not",
+  "failed",
+  "failure",
+  "error",
+]
+
+markers = [
+  'FAILED \S+::.*', # pytest node id, from the short summary
+  '--- FAIL: .*', # go test
+  '● .+', # jest test name
+  'FAIL \S.*', # jest suite, when no test line matched
+  'make: \*\*\* \[[^\]]*\] Error [0-9]+',
+]
+
+infra_lines = []
+
+# Go reports the elapsed time as "(0.84s)". The shared duration mask only
+# knows ms/us/ns, so without this a different timing is a different flake.
+[[masks]]
+pattern = '\(\d+(?:\.\d+)?s\)'
+replace = '(<DUR>)'
+
+[[rules]]
+bucket = "test"
+pattern = '^FAILED \S+::'
+why = "pytest reported a test failure"
+
+[[rules]]
+bucket = "test"
+pattern = '^--- FAIL: '
+why = "go test reported a test failure"
+
+[[rules]]
+bucket = "test"
+pattern = '^● '
+why = "jest reported a test failure"
+
+[[rules]]
+bucket = "test"
+pattern = '^FAIL \S'
+why = "jest reported a failing suite"
+
+[[rules]]
+bucket = "test"
+pattern = 'make: \*\*\* \[TARGET\] Error'
+why = "make reported a failing target"

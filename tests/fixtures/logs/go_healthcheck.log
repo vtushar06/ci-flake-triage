@@ -1,0 +1,9 @@
+2026-03-12T14:22:01.1000000Z === RUN   TestHealthcheckReady
+2026-03-12T14:22:01.2000000Z === RUN   TestHealthcheckReady/probe
+2026-03-12T14:22:01.3000000Z     health_test.go:42: timed out waiting for ready: last status "starting"
+2026-03-12T14:22:01.4000000Z     health_test.go:55: context deadline exceeded
+2026-03-12T14:22:01.5000000Z --- FAIL: TestHealthcheckReady/probe (0.20s)
+2026-03-12T14:22:01.6000000Z --- FAIL: TestHealthcheckReady (0.84s)
+2026-03-12T14:22:01.7000000Z FAIL
+2026-03-12T14:22:01.8000000Z FAIL	github.com/acme/svc/health	0.842s
+2026-03-12T14:22:01.9000000Z FAIL
