@@ -10,37 +10,30 @@ State lives in data/corpus.json and is incremental: runs already processed
 are never fetched again, so after the first full pass a daily run only
 touches the new runs.
 """
-import json
-import os
+
+from collections.abc import Callable
+from typing import Any
 
 from . import gh
-
-STATE = os.path.join(os.path.dirname(__file__), "..", "data", "corpus.json")
-
-
-def load_state():
-    if os.path.exists(STATE):
-        with open(STATE) as f:
-            return json.load(f)
-    return {"repo": None, "workflow": None, "runs": {}, "flakes": []}
+from .paths import corpus_path
+from .store import load_state, save_state
+from .types import Corpus, RunRecord
 
 
-def save_state(st):
-    os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    tmp = STATE + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(st, f, indent=1)
-    os.replace(tmp, STATE)
-
-
-def workflow_id(repo, wf_file):
-    for w in (gh.api(f"repos/{repo}/actions/workflows") or {}).get("workflows", []):
-        if w["path"].endswith("/" + wf_file):
-            return w["id"]
+def workflow_id(repo: str, wf_file: str) -> Any:
+    for workflow in (gh.api(f"repos/{repo}/actions/workflows") or {}).get("workflows", []):
+        if workflow["path"].endswith("/" + wf_file):
+            return workflow["id"]
     raise SystemExit(f"workflow {wf_file} not found in {repo}")
 
 
-def scan(repo, wf_file, limit=None, created=None, log=print):
+def scan(
+    repo: str,
+    wf_file: str,
+    limit: int | None = None,
+    created: str | None = None,
+    log: Callable[..., None] = print,
+) -> Corpus:
     """Walk completed runs newest-first, diff attempts on re-run ones.
 
     The runs listing is capped at about 1000 results per query, so one pass
@@ -48,14 +41,14 @@ def scan(repo, wf_file, limit=None, created=None, log=print):
     to scan an older window; state is keyed by run id, so overlapping windows
     are harmless and a few backfill passes cover any history.
     """
-    st = load_state()
-    if st["repo"] and st["repo"] != repo:
+    state = load_state()
+    if state["repo"] and state["repo"] != repo:
         raise SystemExit(
-            f"state in {STATE} is for {st['repo']}; delete it to scan {repo}"
+            f"state in {corpus_path()} is for {state['repo']}; delete it to scan {repo}"
         )
-    st["repo"], st["workflow"] = repo, wf_file
+    state["repo"], state["workflow"] = repo, wf_file
     wid = workflow_id(repo, wf_file)
-    seen_flakes = {(f["run_id"], f["job_id"]) for f in st["flakes"]}
+    seen_flakes = {(flake["run_id"], flake["job_id"]) for flake in state["flakes"]}
     processed = 0
 
     path = f"repos/{repo}/actions/workflows/{wid}/runs?status=completed"
@@ -65,58 +58,61 @@ def scan(repo, wf_file, limit=None, created=None, log=print):
         rid = str(run["id"])
         if limit and processed >= limit:
             break
-        prev = st["runs"].get(rid)
+        prev = state["runs"].get(rid)
         if prev and prev["attempts"] >= run["run_attempt"]:
             continue  # incremental: already done at this attempt count
         # a run seen earlier at a lower attempt count was re-run since -
         # skipping it here would lose its flakes for good
         processed += 1
-        entry = {"attempts": run["run_attempt"], "created": run["created_at"][:10]}
+        entry: RunRecord = {"attempts": run["run_attempt"], "created": run["created_at"][:10]}
 
         if run["run_attempt"] > 1:
             # jobs that failed on any earlier attempt... A None from the API
             # here means the attempt data is gone (404); an outage raises
             # inside gh.api instead, so this run is not recorded as done.
-            failed = {}
-            for a in range(1, run["run_attempt"]):
+            failed: dict[str, Any] = {}
+            for attempt in range(1, run["run_attempt"]):
                 jobs = list(
-                    gh.paginate(f"repos/{repo}/actions/runs/{rid}/attempts/{a}/jobs", "jobs")
+                    gh.paginate(
+                        f"repos/{repo}/actions/runs/{rid}/attempts/{attempt}/jobs",
+                        "jobs",
+                    )
                 )
-                for j in jobs:
-                    if j["conclusion"] == "failure":
-                        failed[j["name"]] = j["id"]
+                for job in jobs:
+                    if job["conclusion"] == "failure":
+                        failed[job["name"]] = job["id"]
             # ...and passed on the final one. Aggregate jobs ("Total Success"
             # style) fail whenever any real job fails, so they double-count.
             if failed:
                 final = {
-                    j["name"]: j["conclusion"]
-                    for j in gh.paginate(
+                    job["name"]: job["conclusion"]
+                    for job in gh.paginate(
                         f"repos/{repo}/actions/runs/{rid}/attempts/{run['run_attempt']}/jobs",
                         "jobs",
                     )
                 }
-                for name, jid in failed.items():
+                for name, job_id in failed.items():
                     if final.get(name) != "success" or name.lower().startswith("total "):
                         continue
-                    if (rid, jid) in seen_flakes:
+                    if (rid, job_id) in seen_flakes:
                         continue
-                    st["flakes"].append(
+                    state["flakes"].append(
                         {
                             "run_id": rid,
-                            "job_id": jid,
+                            "job_id": job_id,
                             "job": name,
                             "date": run["created_at"][:10],
                         }
                     )
-        st["runs"][rid] = entry
+        state["runs"][rid] = entry
         if processed % 25 == 0:
-            save_state(st)
-            log(f"  {processed} new runs processed, {len(st['flakes'])} flakes total")
+            save_state(state)
+            log(f"  {processed} new runs processed, {len(state['flakes'])} flakes total")
 
-    save_state(st)
+    save_state(state)
     log(
-        f"done: {len(st['runs'])} runs in state, "
-        f"{sum(1 for r in st['runs'].values() if r['attempts'] > 1)} were re-run, "
-        f"{len(st['flakes'])} confirmed flakes"
+        f"done: {len(state['runs'])} runs in state, "
+        f"{sum(1 for run in state['runs'].values() if run['attempts'] > 1)} were re-run, "
+        f"{len(state['flakes'])} confirmed flakes"
     )
-    return st
+    return state

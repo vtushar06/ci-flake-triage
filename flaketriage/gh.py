@@ -9,34 +9,44 @@ caller must never mistake "the API was down" for "there were no jobs",
 because recording a rerun as processed with zero flakes loses those
 flakes forever.
 """
+
 import json
 import subprocess
 import time
+from collections.abc import Iterator
+from typing import Any
 
 
 class ApiError(RuntimeError):
     pass
 
 
-def api(path, tries=3):
+def api(path: str, tries: int = 3) -> Any:
     """GET a REST path, parsed. None only when the resource is gone."""
     err = ""
     for i in range(tries):
-        r = subprocess.run(["gh", "api", path], capture_output=True, text=True)
-        if r.returncode == 0:
-            return json.loads(r.stdout) if r.stdout.strip() else None
-        err = r.stderr.strip()
+        result = subprocess.run(
+            ["gh", "api", path],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode == 0:
+            return json.loads(result.stdout) if result.stdout.strip() else None
+        err = result.stderr.strip()
         low = err.lower()
         if "404" in low or "410" in low or "gone" in low:
             return None
         if "401" in low or "bad credentials" in low or "gh auth login" in low:
-            raise SystemExit(f"gh is not authenticated: {err.splitlines()[0] if err else 'run gh auth login'}")
+            first = err.splitlines()[0] if err else "run gh auth login"
+            raise SystemExit(f"gh is not authenticated: {first}")
         # rate limit or transient - back off and retry
         time.sleep(5 * (i + 1))
-    raise ApiError(f"gh api {path} failed after {tries} tries: {err.splitlines()[0] if err else 'unknown error'}")
+    first = err.splitlines()[0] if err else "unknown error"
+    raise ApiError(f"gh api {path} failed after {tries} tries: {first}")
 
 
-def api_text(path, tries=3):
+def api_text(path: str, tries: int = 3) -> str | None:
     """GET a path that returns plain text (job logs). None if the log is gone.
 
     None means gone (404/410) - a superseded attempt genuinely has no log.
@@ -51,10 +61,15 @@ def api_text(path, tries=3):
     """
     err = ""
     for i in range(tries):
-        r = subprocess.run(["gh", "api", path], capture_output=True, text=True)
-        if r.returncode == 0:
-            return r.stdout
-        err = (r.stderr or "").strip()
+        result = subprocess.run(
+            ["gh", "api", path],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode == 0:
+            return result.stdout
+        err = (result.stderr or "").strip()
         low = err.lower()
         if "404" in low or "410" in low or "not found" in low or "gone" in low:
             return None
@@ -72,19 +87,19 @@ def api_text(path, tries=3):
     raise ApiError(f"gh api {path} failed after {tries} tries: {first}")
 
 
-def api_bytes(path):
+def api_bytes(path: str) -> bytes | None:
     """GET a path that returns binary data (artifact zips)."""
-    r = subprocess.run(["gh", "api", path], capture_output=True)
-    return r.stdout if r.returncode == 0 else None
+    result = subprocess.run(["gh", "api", path], capture_output=True, check=False)
+    return result.stdout if result.returncode == 0 else None
 
 
-def paginate(path, key):
+def paginate(path: str, key: str) -> Iterator[Any]:
     """Yield items across all pages."""
     page = 1
     while True:
         sep = "&" if "?" in path else "?"
-        d = api(f"{path}{sep}per_page=100&page={page}")
-        items = (d or {}).get(key, [])
+        data = api(f"{path}{sep}per_page=100&page={page}")
+        items = (data or {}).get(key, [])
         if not items:
             return
         yield from items

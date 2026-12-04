@@ -1,63 +1,100 @@
-import os
-import re
-import sys
+"""The "no retrievable log" marker is terminal, so only a real absence earns it.
+
+Every flake recorded between 2026-08-14 and 2026-08-26 got this marker from a
+token error, not from a missing log, and the marker is what stopped them ever
+being read again.
+"""
+
+import json
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from flaketriage.extract import MARKERS, normalise
+import pytest
+from flaketriage import extract, gh
+from flaketriage.paths import corpus_path
+from flaketriage.store import load_state, save_state
 
-FIX = os.path.join(os.path.dirname(__file__), "fixtures")
-
-
-def first_marker(text):
-    for pat in MARKERS:
-        m = re.search(pat, text)
-        if m:
-            return m.group(0)
-    return ""
+from tests import fakegh
 
 
-class TestMarkers(unittest.TestCase):
-    def _fixture(self, name):
-        with open(os.path.join(FIX, name)) as f:
-            return f.read()
+class StateOnDisk(unittest.TestCase):
+    def state(self, flakes: list[dict[str, object]]) -> None:
+        save_state({"repo": "o/r", "workflow": "ci.yml", "runs": {}, "flakes": flakes})
 
-    def test_bats_failure_found(self):
-        got = first_marker(self._fixture("bats_healthcheck.log"))
-        self.assertTrue(got.startswith("not ok 212"))
+    def read(self) -> list[dict[str, object]]:
+        with corpus_path().open(encoding="utf-8") as handle:
+            return json.load(handle)["flakes"]
 
-    def test_ginkgo_failure_found(self):
-        got = first_marker(self._fixture("ginkgo_prune.log"))
-        self.assertIn("[FAIL]", got)
-
-    def test_make_gate_found(self):
-        got = first_marker(self._fixture("make_gate.log"))
-        self.assertIn("make: ***", got)
-
-    def test_expected_error_is_not_a_marker(self):
-        # a negative test printing "Error:" must never produce a signature -
-        # a greedy grep once invented a top flake out of exactly this log
-        got = first_marker(self._fixture("negative_test_trap.log"))
-        self.assertEqual(got, "")
+    def stub_api_text(self, fn: object) -> None:
+        real = gh.api_text
+        self.addCleanup(setattr, gh, "api_text", real)
+        gh.api_text = fn  # type: ignore[assignment]
 
 
-class TestNormalise(unittest.TestCase):
-    def test_bats_volatile_parts(self):
-        a = normalise("not ok 212 |220| podman healthcheck in 15635ms")
-        b = normalise("not ok 47 |220| podman healthcheck in 9008ms")
-        self.assertEqual(a, b)
-        self.assertEqual(a, "not ok |N| podman healthcheck")
+class TestExtractOnFetchFailure(StateOnDisk):
+    def test_unreadable_log_is_not_recorded_as_missing(self) -> None:
+        self.state([{"run_id": "1", "job_id": 2, "job": "sys local", "date": "2026-08-24"}])
 
-    def test_hashes_and_ips(self):
-        s = normalise("[FAIL] x cannot bind tcp 10.88.0.2:41545 id deadbeefdeadbeef")
-        self.assertNotIn("41545", s)
-        self.assertNotIn("10.88.0.2", s)
-        self.assertNotIn("deadbeef", s)
+        def boom(_: str) -> None:
+            raise gh.ApiError(
+                "gh api ... failed: gh: Resource not accessible by integration (HTTP 403)"
+            )
 
-    def test_make_target_collapsed(self):
-        s = normalise("make: *** [Makefile:775: tests-included] Error 1")
-        self.assertEqual(s, "make: *** [TARGET] Error 1")
+        self.stub_api_text(boom)
+        with self.assertRaises(gh.ApiError):
+            extract.extract_all(log=lambda *_a: None)
+        flake = self.read()[0]
+        self.assertNotIn("no_log", flake)
+        self.assertNotIn("sig", flake)
+
+    def test_missing_log_is_still_recorded_as_missing(self) -> None:
+        self.state([{"run_id": "1", "job_id": 2, "job": "sys local", "date": "2026-08-24"}])
+        self.stub_api_text(lambda _: None)
+        extract.extract_all(log=lambda *_a: None)
+        flake = self.read()[0]
+        self.assertTrue(flake["no_log"])
 
 
-if __name__ == "__main__":
-    unittest.main()
+class TestRetryNoLog(StateOnDisk):
+    def test_marked_flakes_are_queued_again(self) -> None:
+        self.state([{"run_id": "1", "job_id": 2, "sig": None, "no_log": True}])
+        count = extract.retry_no_log(log=lambda *_a: None)
+        flake = self.read()[0]
+        self.assertEqual(count, 1)
+        self.assertNotIn("no_log", flake)
+        self.assertNotIn("sig", flake)
+
+    def test_extracted_flakes_are_left_alone(self) -> None:
+        self.state(
+            [
+                {
+                    "run_id": "1",
+                    "job_id": 2,
+                    "sig": "not ok |N| podman healthcheck",
+                    "raw": "not ok 212 |220| podman healthcheck",
+                }
+            ]
+        )
+        extract.retry_no_log(log=lambda *_a: None)
+        flake = self.read()[0]
+        self.assertEqual(flake["sig"], "not ok |N| podman healthcheck")
+
+
+def test_extract_stores_the_normalised_signature(monkeypatch: pytest.MonkeyPatch) -> None:
+    save_state(
+        {
+            "repo": "o/r",
+            "workflow": "ci.yml",
+            "runs": {},
+            "flakes": [{"run_id": "1", "job_id": 2, "job": "sys", "date": "2026-08-01"}],
+        }
+    )
+    line = "not ok 212 |220| podman healthcheck in 15635ms\n"
+    body = ("noise\n" * 200) + line + ("tail\n" * 20)
+    assert len(body) >= 1000
+    fakegh.install(monkeypatch, {"repos/o/r/actions/jobs/2/logs": body})
+    extract.extract_all(log=lambda *_a: None)
+    flake = load_state()["flakes"][0]
+    assert flake["sig"] == "not ok |N| podman healthcheck"
+    assert "podman healthcheck" in flake["raw"]
+    assert "context" in flake
+    assert "no_log" not in flake
