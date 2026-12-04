@@ -15,7 +15,10 @@ Reading discipline (adapted from fedora-copr/logdetective, Apache-2.0):
 
 Rules:
 - answer with JSON only: {"cause": "...", "confidence": "high|medium|low", "deciding_line": "..."}
+- confidence must be exactly one of high, medium, low
 - deciding_line must be copied verbatim from the evidence; it is the line that decided your answer
+- if the cause is anything other than unknown, deciding_line must be a non-empty quote from the evidence.
+  an empty quote is discarded and stored as unknown
 - if the evidence does not clearly support any cause, answer "unknown" with low confidence.
   an honest unknown is worth more than a guess.
 

@@ -6,16 +6,35 @@ verified the hard way (healthcheck = test-side race in the --since capture, prun
 concurrent teardown races, the make gate = designed failure). Growing it is a human task and the
 protocol matters more than the count: label from the log and journal evidence, then compare.
 
-What eval reports: agreement, per-miss detail, confusion pairs. What it deliberately does not
-report: anything about signatures with no context block, and anything the model was never asked.
+`eval` asks the current model once per labelled signature and names the evidence on each row:
+`diff` when the attempt diff was non-empty, `context` otherwise. `--evidence` takes the same
+`auto`, `context` and `diff` modes as `analyze`. The default here is `context`, so a prompt
+tweak can be measured without GitHub after the job logs have expired. `--json` prints the same
+result as JSON.
+
+The numbers come from a pure function over `(want, got)` pairs, so they can be checked without
+a model:
+
+- agreement is `want == got`, divided by the number of rows. An unknown matched to unknown counts
+  as agreement.
+- coverage is the fraction of rows whose prediction is not unknown.
+- accuracy-given-attempted is agreement among the rows that did not abstain.
+- for each cause, precision is true positives over predictions of that cause, and recall is true
+  positives over rows whose hand label is that cause. A prediction of unknown is a false negative
+  for the wanted cause and a false positive for unknown. A rate whose denominator is zero is
+  `n/a` rather than zero.
+
+What eval deliberately does not report: signatures with nothing to send, and signatures that are
+not in the label file.
 
 Known limits, stated rather than hidden:
 
 - the labelled set is written by the same people who wrote the rules; the guard is the blind
   protocol and the set being committed here for anyone to re-check.
 - confidence is self-reported by the model and treated as a display hint, not a probability.
+  A value outside high, medium and low is rejected with the verdict.
 - an attempt diff is stronger evidence than a context block, but it needs both logs to still be
-  retrievable; the eval states which evidence each row used.
+  retrievable. When they are not, auto says it used the context block.
 
 ## what the literature says to expect
 
@@ -52,4 +71,6 @@ worth acting on. That is a different population, not a smaller one, and worth st
 these numbers are compared to rerun-harness studies.
 
 Sizing target from the same literature: ~30 labelled items per cause before per-class numbers
-mean anything. Until then the headline is the overall agreement plus coverage, nothing finer.
+mean anything. Until then the headline is the overall agreement plus coverage. The per-class
+rates are still printed, because hiding them is how a tweak looks better than it is, and they
+should be read as a description of this set rather than as a stable property of the model.

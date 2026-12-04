@@ -10,7 +10,7 @@ command, not five API calls done by hand.
 
 import io
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from . import gh
@@ -24,6 +24,25 @@ def _artifact_names(job_name: str) -> list[str]:
     # history: "journal-<job>.log" before, "<job>.logs" after.
     base = job_name.split(" / ")[0].replace(" ", "-")
     return [f"journal-{base}.log", f"{base}.logs"]
+
+
+def pick_zip_member(members: Sequence[str], wanted: Sequence[str]) -> str | None:
+    """The archive entry whose basename is a wanted journal name.
+
+    Directory entries are ignored. Nothing is returned when the name is
+    absent: the first entry is often a sibling file, and the wrong journal
+    is worse than no journal.
+    """
+    by_base: dict[str, str] = {}
+    for member in members:
+        if not member or member.endswith("/"):
+            continue
+        by_base.setdefault(member.rsplit("/", 1)[-1], member)
+    for name in wanted:
+        found = by_base.get(name)
+        if found is not None:
+            return found
+    return None
 
 
 def fetch(job_id: str, log: Callable[..., None] = print) -> str | None:
@@ -60,12 +79,24 @@ def fetch(job_id: str, log: Callable[..., None] = print) -> str | None:
     if not blob:
         log("download failed")
         return None
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(blob))
+    except zipfile.BadZipFile:
+        log(f"artifact {hit['name']} is not a zip")
+        return None
+    with archive:
+        member = pick_zip_member(archive.namelist(), [str(hit["name"]), *wanted])
+        if member is None:
+            found = [name for name in archive.namelist() if name and not name.endswith("/")]
+            log(
+                f"archive {hit['name']} has no member named {' or '.join(wanted)}; "
+                f"found {found[:8]}"
+            )
+            return None
+        payload = archive.read(member)
     directory = journals_dir()
     directory.mkdir(parents=True, exist_ok=True)
     out = directory / f"{job_id}.log"
-    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
-        member = archive.namelist()[0]
-        with archive.open(member) as src, out.open("wb") as dst:
-            dst.write(src.read())
+    out.write_bytes(payload)
     log(f"wrote {out} ({out.stat().st_size} bytes)")
     return str(out)

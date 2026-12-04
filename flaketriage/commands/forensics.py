@@ -7,7 +7,10 @@ from .. import artifacts, attemptdiff
 
 
 def register(subparsers: Any) -> None:
-    journal = subparsers.add_parser("journal", help="fetch the systemd journal artifact")
+    journal = subparsers.add_parser(
+        "journal",
+        help="fetch the earliest journal artifact; an expired one is not saved",
+    )
     journal.add_argument("job_id")
     journal.set_defaults(func=_journal)
 
