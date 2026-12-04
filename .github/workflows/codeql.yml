@@ -36,7 +36,7 @@ jobs:
     steps:
       - name: Checkout repository
         # same major as .github/workflows/ci.yml
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Initialize CodeQL
         # major tag on purpose: GitHub ships CodeQL CLI updates inside v4.
