@@ -1,0 +1,1 @@
+- `flaketriage dashboard` writes one self-contained HTML file from the local corpus: summary counts, the classify buckets, a daily sparkline, and a signature table that sorts in the browser. Log text is escaped, and the page loads nothing from the network.

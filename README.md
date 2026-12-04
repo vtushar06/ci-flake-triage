@@ -194,3 +194,9 @@ edits a workflow. See docs/quarantine.md.
 `action.yml` is a composite action. It installs this package and runs the commands
 you list, with the corpus in a directory you pass as `--data-dir`. The inputs, the
 token, and a workflow to copy are in `docs/action.md`.
+
+## dashboard
+
+`flaketriage dashboard` writes `reports/dashboard.html`, one self-contained page of the
+local corpus: the counts, the buckets, a daily sparkline, and every signature. Click a
+column heading to sort. It does not call GitHub. docs/dashboard.md describes the page.
