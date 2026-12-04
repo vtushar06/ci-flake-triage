@@ -1,0 +1,5 @@
+repo,workflow,since,signature,bucket,count,first_seen,last_seen,rerun_count,corroborated_count,jobs,sample_run_id,sample_job_id,sample_url
+acme/widgets,ci.yml,,"odd <img src=x onerror=alert(1)> & ""q"", end",unknown,3,2026-06-01,2026-08-01,2,1,"unit ""c""; unit, a; unit, b",70,42,https://github.com/acme/widgets/actions/runs/70/job/42
+acme/widgets,ci.yml,,not ok |N| podman healthcheck,test,2,2026-06-02,2026-08-13,1,1,int local; int remote,200,20,https://github.com/acme/widgets/actions/runs/200/job/20
+acme/widgets,ci.yml,,make: *** [TARGET] Error 1,designed,1,2026-07-01,2026-07-01,1,0,Validate source code changes,150,30,https://github.com/acme/widgets/actions/runs/150/job/30
+acme/widgets,ci.yml,,retrieved architecture amd64 does not match,infra,1,2026-07-15,2026-07-15,1,0,windows cross,160,31,https://github.com/acme/widgets/actions/runs/160/job/31
