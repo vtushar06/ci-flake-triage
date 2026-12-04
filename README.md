@@ -2,12 +2,11 @@
 
 A pipeline that finds confirmed flakes in a GitHub Actions workflow, classifies them, matches
 them against the repo's open flake issues, and writes the report a reviewer can actually use.
-It needs no change to the CI it watches - it reads only what the GitHub API already stores.
+It needs no change to the CI it watches. It reads only what the GitHub API already stores.
 
-I built and ran this against podman's CI, over the full history of that project's `ci` workflow
-since it moved off Cirrus - around 1300 completed runs at the time of writing, roughly 28% of them
-re-run by hand, 550 confirmed flakes. The daily workflow keeps the exact current numbers in the
-header of `reports/known-flakes.md`.
+I built it against podman's CI, on that project's `ci` workflow after the move off Cirrus.
+The committed corpus is that history. The daily job rewrites `reports/`, so the live counts
+are the header of `reports/known-flakes.md`, not a number in this file.
 
 One thing worth knowing: the Actions runs listing stops at about 1000 results per query, so one
 pass cannot see a longer history. `scan --created A..B` windows past the cap, and state is keyed
@@ -20,12 +19,22 @@ API: a job that failed on one attempt and passed on a later attempt of the same 
 been the code, because the commit never changed. Walk the rerun history and you get a corpus of
 confirmed flakes with zero instrumentation.
 
+That is the strong oracle. It only sees a failure after somebody clicked re-run, which on this
+corpus is a minority of runs. The second oracle is weaker on purpose and is never folded into the
+first: if a signature has already been proved flaky by a maintainer's own re-run, the same
+signature in a run nobody re-ran is the same flake showing up again. There is no passing twin of
+that exact job to diff against, so those rows are `corroborated`, not `rerun`. A signature that
+fails by design, such as the tests-included make gate, is not allowed to seed it.
+
 ```
-scan      incremental walk of completed runs, diff attempts, keep failed-then-passed jobs
-extract   fetch each failing job's log, take the failure line via framework markers only
-classify  rule buckets: test / designed / infra / no-log / unknown
-match     candidate links to open flake-labelled issues, with the basis stated
-report    known-flakes.md (everything) and weekly.md (last 7 days)
+scan         incremental walk of completed runs, diff attempts, keep failed-then-passed jobs
+extract      fetch each failing job's log, take the failure line via framework markers only
+corroborate  second oracle: known signatures in runs nobody re-ran
+classify     rule buckets: test / designed / infra / no-log / unknown
+match        candidate links to open flake-labelled issues, with the basis stated
+report       known-flakes.md and known-flakes.json
+weekly       the last 7 UTC days
+propose      draft issue comments, one per issue, never posts
 ```
 
 ## install
@@ -41,8 +50,9 @@ That puts `flaketriage` on your path and installs the linters and the test runne
 the dev extra.
 
 State is the current directory (`data/corpus.json`, `reports/`), unless you pass
-`--data-dir` or set `FLAKETRIAGE_HOME`. A `causes.json` or `classify.txt` in that
-directory overrides the copy shipped in the package.
+`--data-dir` or set `FLAKETRIAGE_HOME`. That directory is the workspace root, not the
+`data/` folder inside it. A `causes.json` or `classify.txt` in the workspace overrides
+the copy shipped in the package.
 
 ## run it
 
@@ -50,8 +60,9 @@ directory overrides the copy shipped in the package.
 flaketriage scan podman-container-tools/podman ci.yml
 flaketriage extract
 flaketriage corroborate          # known flakes in runs nobody re-ran
-flaketriage report
-flaketriage weekly
+flaketriage report               # known-flakes.md and known-flakes.json
+flaketriage report --no-issues   # same, with no GitHub calls
+flaketriage weekly               # last 7 UTC days
 flaketriage propose              # draft issue comments - never posts
 flaketriage journal <job-id>     # fetch the job's systemd journal artifact
 flaketriage diff <job-id>        # lines only in the failing attempt
@@ -64,45 +75,56 @@ flaketriage eval                 # measure the model against hand labels
 A failed GitHub request prints the reason and exits 1.
 
 `scan` takes `--limit` and `--created A..B`. `extract --retry-no-log` queues logs
-that were filed as missing. `report --no-issues` skips the issue query.
+that were filed as missing.
 
-`diff` is the piece nothing else in the survey had: every confirmed flake has both a failing and
-a passing log for the same job on the same commit, so the lines unique to the failing attempt are
-the mechanism evidence - measured live, it pulled `read-only file system` straight out of a
-concurrent-rmi flake. `analyze` feeds exactly that (or the context block) to a small model and
-stores the verdict in its own field; docs/tuning.md is how a maintainer changes its behaviour and
-knows whether the change helped.
+`diff` is the piece nothing else in the survey had: every rerun-confirmed flake has both a
+failing and a passing log for the same job on the same commit, so the lines unique to the
+failing attempt are the mechanism evidence. `analyze` feeds exactly that, or the context
+block, to a small model and stores the verdict in its own field. It never overrides the
+rule bucket. docs/tuning.md is how a maintainer changes its behaviour, and docs/evaluation.md
+is how they know whether the change helped.
 
-Needs Python 3.11 or newer and a logged-in `gh`, nothing else. Read-only against GitHub - there is no code
-path in this package that can post. State lives in `data/corpus.json` and scanning is
-incremental, so after the first pass a daily run only touches new runs.
+Read-only against GitHub. There is no code path in this package that can post. State lives
+in `data/corpus.json` and scanning is incremental, so after the first pass a daily run only
+touches new runs.
 
 It runs itself: `.github/workflows/triage.yml` does the scan daily, runs the tests first, and
-commits the refreshed corpus and reports back to the repo, so `reports/` on the default branch is
-always current.
+commits the refreshed corpus and reports back to the repo, so `reports/` on the default branch
+is always current.
 
-Tests: `pytest`. They do not call `gh` or the network. The fixtures are real log shapes, including the
-negative-test trap that once produced a confident wrong answer.
+## reports
 
-`journal` exists because the job log can point the wrong way (see below) - it turns the
-five-API-call artifact dance into one command. A re-run leaves two same-named journal artifacts
-on a run; the tool takes the failing attempt's, because the passing re-run's journal is a healthy
-journal and silently answers the wrong question. That exact mistake happened while building this
-and is now pinned by the disambiguation logic.
+`report` builds one model and renders it twice. `reports/known-flakes.md` is the thing a
+person reads: every signature, bucketed, with the date window, an issue candidate when the
+matcher has one, and the two oracles counted apart. `reports/known-flakes.json` is the same
+model for anything that should not scrape the markdown. `report --no-issues` skips the issue
+query, so it runs against the corpus on disk with no network.
 
-`propose` renders what the tool would comment on matched issues into
-`reports/proposed-comments.md` and stops. A person reads them, checks anything marked
-needs-check, and posts what survives. That gate is a design decision, not a missing feature - on
-this data, 6 of 16 automated matches were wrong.
+`weekly` is the last seven UTC days, counting today and the day seven days earlier. The
+headline keeps three numbers apart: rerun-confirmed, corroborated, and how many of those
+flakes have no retrievable log. The no-log count is not a third oracle. A missing log is
+still the rerun or the corroborated flake it came from, and the sentence says so. One flake
+is "1 flake" and one signature is "1 signature".
+
+When flakes with no log are a majority of that window, the header says so. A failed fetch is
+stored the same way as a log that is gone, so a week of empty signatures is a data problem,
+not a quiet week. That is what the August log-token failure looked like, and the report
+never said it.
+
+`propose` writes `reports/proposed-comments.md` and stops. Designed failures (the make gate
+fails until a person acts) and flakes with no log are left out, even when an issue title
+matches them. Several signatures that land on one issue become one draft, and each draft
+keeps the rerun count and the corroborated count separate. Anything marked needs-check
+failed the verbatim-error test and has to be opened before it is used. On this data, 6 of
+16 automated matches were wrong. The gate is a design decision, not a missing feature.
 
 ## borrowed, with credit
 
 Two ideas here come from kubernetes/test-infra's triage tool: part of the masking set in
 normalise(), and the similarity grouping behind the "possible families" section of the report.
-Their version merges similar failure text into one cluster; measured on this corpus, that joins
-genuinely different tests (mount + stop, --since + --until), so here similar signatures are only
-suggested as a family and never merged - the counts stay separate and a human decides. The
-occurrence-ledger reporting style planned next comes from cockpit-project/bots.
+Their version merges similar failure text into one cluster. Measured on this corpus, that joins
+genuinely different tests (mount + stop, --since + --until), so here similar signatures are
+only suggested as a family and never merged. The counts stay separate and a human decides.
 
 ## the three rules that came from being wrong
 
@@ -114,7 +136,7 @@ constantly. A greedy `Error:` pattern once produced a confident top flake out of
 named "bad machine name".
 
 **Issue matches are candidates, not verdicts.** Of 16 name-based matches against podman's open
-flake issues, opening the actual logs moved six - in both directions. The matcher states its
+flake issues, opening the actual logs moved six, in both directions. The matcher states its
 basis (error string found verbatim in the issue body, or name similarity only) and flags
 everything in the second class as needs-check.
 
@@ -123,21 +145,26 @@ first diagnosis from its job log; the run's journal artifact showed the event th
 firing 19-60 ms before the test starts listening. Classification here stops at what the log can
 actually support, and the report says which results need a human with the artifact.
 
-## what the model layer would be
+## tests
 
-Deliberately not built yet. The right shape, learned from the data above: deterministic
-extraction does all the heavy lifting, and a small local model only ever classifies a
-pre-extracted block of ~20 lines into a fixed set of causes, with its answer kept in a separate
-field that never overrides a rule. Cheap enough to run locally, controllable, and checkable.
+`pytest`. The tests do not call `gh` or the network; a test that does is failed by the suite.
+The fixtures are real log shapes, including the negative-test trap that once produced a
+confident wrong answer. CONTRIBUTING.md lists the four checks CI runs.
+
+`journal` exists because the job log can point the wrong way. It turns the five-API-call
+artifact dance into one command. A re-run leaves two same-named journal artifacts on a run;
+the tool takes the failing attempt's, because the passing re-run's journal is a healthy journal
+and silently answers the wrong question.
 
 ## files
 
 - `flaketriage/` - the package, stdlib only
 - `flaketriage/resources/` - the cause list and the classify prompt, bundled with the package
-- `data/corpus.json` - full scan state, every confirmed flake with job, date and signature; buckets are derived at report time
-- `reports/known-flakes.md` - generated: every signature bucketed, with issue candidates
-- `reports/weekly.md` - generated: the last seven days
+- `data/corpus.json` - full scan state; buckets are derived when the report is built
+- `reports/known-flakes.md` - generated: every signature, bucketed, with issue candidates
+- `reports/known-flakes.json` - the same report as data
+- `reports/weekly.md` - generated: the last seven UTC days
 - `reports/proposed-comments.md` - generated: the drafts a human reviews before anything is posted
-- `docs/verification.md` - the hand-verified triage of all 42 open flake issues
-- `docs/healthcheck-deep-dive.md` - the worked example behind the journal rule, including the
-  corrected diagnosis
+- `docs/verification.md` - the hand-verified triage of the open flake issues
+- `docs/healthcheck-deep-dive.md` - the worked example behind the journal rule
+- `docs/tuning.md`, `docs/evaluation.md` - how the optional model is changed and measured

@@ -1,0 +1,418 @@
+{
+  "version": 1,
+  "repo": "example/repo",
+  "generated": "2026-12-01",
+  "runs": {
+    "completed": 6,
+    "from": "2026-11-01",
+    "to": "2026-11-30",
+    "rerun_by_hand": 4
+  },
+  "flakes": {
+    "total": 18,
+    "with_signature": 13,
+    "signatures": 8,
+    "no_marker": 1,
+    "no_log": 4,
+    "rerun": 17,
+    "corroborated": 1
+  },
+  "warning": null,
+  "buckets": [
+    {
+      "bucket": "test",
+      "title": "test failures",
+      "flakes": 9,
+      "signatures": 6,
+      "rows": [
+        {
+          "signature": "not ok |N| podman healthcheck",
+          "count": 4,
+          "rerun": 3,
+          "corroborated": 1,
+          "window": {
+            "start": "2026-11-01",
+            "end": "2026-11-30"
+          },
+          "jobs": [
+            "int local root fedora-current",
+            "macos machine libkrun",
+            "sys local root fedora-current"
+          ],
+          "issue": {
+            "number": 23871,
+            "title": "healthcheck",
+            "basis": "name similarity only",
+            "needs_check": true
+          },
+          "model": {
+            "cause": "race",
+            "confidence": "medium"
+          },
+          "occurrences": [
+            {
+              "run_id": "105",
+              "job_id": "9501",
+              "job": "macos machine libkrun",
+              "date": "2026-11-30",
+              "oracle": "corroborated",
+              "url": "https://github.com/example/repo/actions/runs/105/job/9501"
+            },
+            {
+              "run_id": "104",
+              "job_id": "9401",
+              "job": "sys local root fedora-current",
+              "date": "2026-11-28",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/104/job/9401"
+            },
+            {
+              "run_id": "101",
+              "job_id": "9002",
+              "job": "sys local root fedora-current",
+              "date": "2026-11-01",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/101/job/9002"
+            },
+            {
+              "run_id": "101",
+              "job_id": "9001",
+              "job": "int local root fedora-current",
+              "date": "2026-11-01",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/101/job/9001"
+            }
+          ]
+        },
+        {
+          "signature": "#| FAIL: timed out waiting for the external containers to appear here",
+          "count": 1,
+          "rerun": 1,
+          "corroborated": 0,
+          "window": {
+            "start": "2026-11-10",
+            "end": "2026-11-10"
+          },
+          "jobs": [
+            "sys local rootless fedora-current"
+          ],
+          "issue": {
+            "number": 28868,
+            "title": "prune race",
+            "basis": "error string appears in issue body",
+            "needs_check": false
+          },
+          "model": null,
+          "occurrences": [
+            {
+              "run_id": "103",
+              "job_id": "9301",
+              "job": "sys local rootless fedora-current",
+              "date": "2026-11-10",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/103/job/9301"
+            }
+          ]
+        },
+        {
+          "signature": "not ok |N| podman kube play healthcheck",
+          "count": 1,
+          "rerun": 1,
+          "corroborated": 0,
+          "window": {
+            "start": "2026-11-28",
+            "end": "2026-11-28"
+          },
+          "jobs": [
+            "int remote root fedora-current"
+          ],
+          "issue": {
+            "number": 23871,
+            "title": "healthcheck",
+            "basis": "name similarity only",
+            "needs_check": true
+          },
+          "model": null,
+          "occurrences": [
+            {
+              "run_id": "104",
+              "job_id": "9402",
+              "job": "int remote root fedora-current",
+              "date": "2026-11-28",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/104/job/9402"
+            }
+          ]
+        },
+        {
+          "signature": "not ok |N| podman mount - basic test",
+          "count": 1,
+          "rerun": 1,
+          "corroborated": 0,
+          "window": {
+            "start": "2026-11-03",
+            "end": "2026-11-03"
+          },
+          "jobs": [
+            "sys remote root fedora-prior"
+          ],
+          "issue": null,
+          "model": null,
+          "occurrences": [
+            {
+              "run_id": "102",
+              "job_id": "9203",
+              "job": "sys remote root fedora-prior",
+              "date": "2026-11-03",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/102/job/9203"
+            }
+          ]
+        },
+        {
+          "signature": "not ok |N| podman stop - basic test",
+          "count": 1,
+          "rerun": 1,
+          "corroborated": 0,
+          "window": {
+            "start": "2026-11-03",
+            "end": "2026-11-03"
+          },
+          "jobs": [
+            "sys remote root fedora-prior"
+          ],
+          "issue": null,
+          "model": null,
+          "occurrences": [
+            {
+              "run_id": "102",
+              "job_id": "9204",
+              "job": "sys remote root fedora-prior",
+              "date": "2026-11-03",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/102/job/9204"
+            }
+          ]
+        },
+        {
+          "signature": "not ok |N| use `curl` | [x](y)",
+          "count": 1,
+          "rerun": 1,
+          "corroborated": 0,
+          "window": {
+            "start": "2026-11-03",
+            "end": "2026-11-03"
+          },
+          "jobs": [
+            "unit root fedora-current"
+          ],
+          "issue": null,
+          "model": null,
+          "occurrences": [
+            {
+              "run_id": "102",
+              "job_id": "9205",
+              "job": "unit root fedora-current",
+              "date": "2026-11-03",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/102/job/9205"
+            }
+          ]
+        }
+      ],
+      "families": [
+        {
+          "flakes": 2,
+          "signatures": [
+            "not ok |N| podman mount - basic test",
+            "not ok |N| podman stop - basic test"
+          ]
+        }
+      ]
+    },
+    {
+      "bucket": "designed",
+      "title": "designed failures - not real flakes",
+      "flakes": 3,
+      "signatures": 1,
+      "rows": [
+        {
+          "signature": "make: *** [TARGET] Error 1",
+          "count": 3,
+          "rerun": 3,
+          "corroborated": 0,
+          "window": {
+            "start": "2026-11-01",
+            "end": "2026-11-01"
+          },
+          "jobs": [
+            "Validate source code changes"
+          ],
+          "issue": {
+            "number": 20332,
+            "title": "make target error on the tests-included gate",
+            "basis": "name similarity only",
+            "needs_check": true
+          },
+          "model": null,
+          "occurrences": [
+            {
+              "run_id": "101",
+              "job_id": "9103",
+              "job": "Validate source code changes",
+              "date": "2026-11-01",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/101/job/9103"
+            },
+            {
+              "run_id": "101",
+              "job_id": "9102",
+              "job": "Validate source code changes",
+              "date": "2026-11-01",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/101/job/9102"
+            },
+            {
+              "run_id": "101",
+              "job_id": "9101",
+              "job": "Validate source code changes",
+              "date": "2026-11-01",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/101/job/9101"
+            }
+          ]
+        }
+      ],
+      "families": []
+    },
+    {
+      "bucket": "infra",
+      "title": "infrastructure",
+      "flakes": 1,
+      "signatures": 1,
+      "rows": [
+        {
+          "signature": "retrieved architecture x86_64 does not match target architecture arm64",
+          "count": 1,
+          "rerun": 1,
+          "corroborated": 0,
+          "window": {
+            "start": "2026-11-03",
+            "end": "2026-11-03"
+          },
+          "jobs": [
+            "windows machine wsl"
+          ],
+          "issue": null,
+          "model": null,
+          "occurrences": [
+            {
+              "run_id": "102",
+              "job_id": "9206",
+              "job": "windows machine wsl",
+              "date": "2026-11-03",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/102/job/9206"
+            }
+          ]
+        }
+      ],
+      "families": []
+    },
+    {
+      "bucket": "unknown",
+      "title": "unmatched - open these by hand",
+      "flakes": 1,
+      "signatures": 0,
+      "rows": [
+        {
+          "signature": "",
+          "count": 1,
+          "rerun": 1,
+          "corroborated": 0,
+          "window": {
+            "start": "2026-11-10",
+            "end": "2026-11-10"
+          },
+          "jobs": [
+            "apiv2 rootless fedora-current"
+          ],
+          "issue": null,
+          "model": null,
+          "occurrences": [
+            {
+              "run_id": "103",
+              "job_id": "9302",
+              "job": "apiv2 rootless fedora-current",
+              "date": "2026-11-10",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/103/job/9302"
+            }
+          ]
+        }
+      ],
+      "families": []
+    },
+    {
+      "bucket": "no-log",
+      "title": "no retrievable log",
+      "flakes": 4,
+      "signatures": 0,
+      "rows": [
+        {
+          "signature": null,
+          "count": 4,
+          "rerun": 4,
+          "corroborated": 0,
+          "window": {
+            "start": "2026-11-28",
+            "end": "2026-11-30"
+          },
+          "jobs": [
+            "int local root debian-sid",
+            "sys local root debian-sid",
+            "windows installer hyperv",
+            "windows installer wsl"
+          ],
+          "issue": null,
+          "model": null,
+          "occurrences": [
+            {
+              "run_id": "105",
+              "job_id": "9502",
+              "job": "int local root debian-sid",
+              "date": "2026-11-30",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/105/job/9502"
+            },
+            {
+              "run_id": "107",
+              "job_id": "9701",
+              "job": "sys local root debian-sid",
+              "date": "2026-11-29",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/107/job/9701"
+            },
+            {
+              "run_id": "104",
+              "job_id": "9404",
+              "job": "windows installer wsl",
+              "date": "2026-11-28",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/104/job/9404"
+            },
+            {
+              "run_id": "104",
+              "job_id": "9403",
+              "job": "windows installer hyperv",
+              "date": "2026-11-28",
+              "oracle": "rerun",
+              "url": "https://github.com/example/repo/actions/runs/104/job/9403"
+            }
+          ]
+        }
+      ],
+      "families": []
+    }
+  ]
+}
