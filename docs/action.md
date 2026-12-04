@@ -47,8 +47,10 @@ separate line, `scan --created 2026-01-01..2026-03-01`.
 `extract --retry-no-log` clears the no-log marker before fetching again.
 `corroborate` is the second oracle and is not in the default list; put it
 after `extract` when you want it. `report --no-issues` skips the issue
-query and is the offline command. `analyze` needs a model endpoint, so it
-stays off the default list.
+query and is the offline command. `trend` reads the corpus and prints which
+signatures are new, rising, steady, or gone quiet; the rules are in
+`docs/trends.md`. `analyze` needs a model endpoint, so it stays off the
+default list.
 
 The `data-dir` input is the only place `--data-dir` is set. A command line
 that repeats the flag is rejected, so the two cannot disagree.
@@ -80,7 +82,8 @@ workflow: ci.yml
 `--data-dir` is the workspace root:
 
 - `data/corpus.json` is the corpus
-- `reports/known-flakes.md`, `reports/weekly.md` and `reports/proposed-comments.md` are the reports
+- `reports/known-flakes.md` and `reports/known-flakes.json` are the full report
+- `reports/weekly.md` and `reports/proposed-comments.md` are the other reports
 
 The action does not commit and does not push. A scheduled run is incremental
 only when the next job can see `data/corpus.json`. `examples/workflows/flake-triage.yml`

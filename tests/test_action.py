@@ -378,6 +378,7 @@ def test_smoke_workflow_reports_offline_from_a_copy_of_the_corpus() -> None:
     assert verify_env["REPORTS"] == "${{ steps.triage.outputs['reports-dir'] }}"
     script = str(verify["run"])
     assert "known-flakes.md" in script
+    assert "known-flakes.json" in script
     assert "podman-container-tools/podman" in script
 
 
@@ -507,6 +508,7 @@ def test_report_no_issues_reads_the_given_data_dir(
     assert code == 0, captured.err + captured.out
     report = work / "reports" / "known-flakes.md"
     assert report.is_file()
+    assert (work / "reports" / "known-flakes.json").is_file()
     text = report.read_text(encoding="utf-8")
     assert "# known flakes - example/repo" in text
     assert "action-smoke-marker" in text

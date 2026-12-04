@@ -51,4 +51,5 @@ jobs:
           test -n "${REPORTS}"
           test "${REPORTS}" = "${STAGING}/reports"
           test -s "${REPORTS}/known-flakes.md"
+          test -s "${REPORTS}/known-flakes.json"
           grep -m 1 -F "podman-container-tools/podman" "${REPORTS}/known-flakes.md"
