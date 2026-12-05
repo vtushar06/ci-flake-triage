@@ -185,3 +185,11 @@ to know that. `counts` always has all four classes, including zeros.
 
 `total` is every parsed date for that signature, including days outside
 the history windows, so it can be larger than the sum of `weeks`.
+
+## rates
+
+`--stats` keeps the classes above and adds a Wilson interval for the
+recent window and the prior window, plus Fisher's exact test of the two
+rates. A count that doubled because the week had twice as many runs is
+not a rise in the rate. The test is the one in docs/statistics.md. The
+classes themselves do not change.

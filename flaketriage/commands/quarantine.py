@@ -43,6 +43,7 @@ from ..quarantine import (
     render_toml,
     utc_today,
 )
+from ..stats.errors import StatsError
 from ..types import Corpus
 
 
@@ -70,6 +71,11 @@ def register(subparsers: Any) -> None:
         help="also mark a row RELEASE or IGNORE when this policy says so",
     )
     _add_clock_arguments(check)
+    check.add_argument(
+        "--stats",
+        action="store_true",
+        help="print current Wilson intervals after the audit",
+    )
     check.set_defaults(func=_check)
 
 
@@ -133,6 +139,28 @@ def _add_suggest_arguments(command: argparse.ArgumentParser) -> None:
         action="store_true",
         help="do not query open issues",
     )
+    command.add_argument(
+        "--stats",
+        action="store_true",
+        help="add a Wilson interval, a flakiness score, and wasted minutes to each row",
+    )
+    command.add_argument(
+        "--conservative",
+        action="store_true",
+        help="require the Wilson lower bound, not the point rate, to clear --min-rate",
+    )
+    command.add_argument(
+        "--rank",
+        choices=("rate", "score", "waste"),
+        default="rate",
+        help="order rows by the point rate, the score, or wasted minutes (default: rate)",
+    )
+    command.add_argument("--minutes", type=_non_negative_float, default=15.0)
+    command.add_argument(
+        "--no-retry",
+        action="store_true",
+        help="charge only the failed attempt when estimating wasted minutes",
+    )
     _add_clock_arguments(command)
 
 
@@ -151,6 +179,9 @@ def _suggest(args: argparse.Namespace) -> int:
     except (QuarantineError, PolicyError) as exc:
         print(exc, file=sys.stderr)
         return 1
+    except StatsError as exc:
+        print(exc, file=sys.stderr)
+        return 2
     except json.JSONDecodeError as exc:
         print(f"corpus is not valid JSON: {exc}", file=sys.stderr)
         return 1
@@ -165,6 +196,9 @@ def _check(args: argparse.Namespace) -> int:
     except (QuarantineError, PolicyError) as exc:
         print(f"{args.file}: {exc}", file=sys.stderr)
         return 1
+    except StatsError as exc:
+        print(f"{args.file}: {exc}", file=sys.stderr)
+        return 2
     except json.JSONDecodeError as exc:
         print(f"corpus is not valid JSON: {exc}", file=sys.stderr)
         return 1
@@ -178,8 +212,11 @@ def _check(args: argparse.Namespace) -> int:
 
 def _write_suggestion(args: argparse.Namespace) -> int:
     state = _load()
+    limit = DEFAULT_LIMIT if args.limit is None else args.limit
+    adjust = bool(args.stats or args.conservative or args.rank != "rate")
     if args.policy:
         document = _policy_document(args, state)
+        limit = document.limit
     else:
         issues = _issues(state, no_issues=bool(args.no_issues))
         document = build(
@@ -193,8 +230,21 @@ def _write_suggestion(args: argparse.Namespace) -> int:
             min_rate=DEFAULT_MIN_RATE if args.min_rate is None else args.min_rate,
             ttl_days=DEFAULT_TTL_DAYS if args.ttl_days is None else args.ttl_days,
             quiet_days=args.quiet_days if args.quiet_days is not None else DEFAULT_QUIET_DAYS,
-            limit=DEFAULT_LIMIT if args.limit is None else args.limit,
+            limit=0 if adjust else limit,
             buckets=args.buckets,
+        )
+    if adjust:
+        from ..stats.hooks import annotate_quarantine
+        from ..stats.waste import DurationModel
+
+        document = annotate_quarantine(
+            document,
+            state,
+            today=_today(args),
+            conservative=bool(args.conservative),
+            rank=args.rank,
+            limit=limit,
+            duration=DurationModel(minutes=args.minutes, count_retry=not args.no_retry),
         )
     text = render_toml(document)
     summary = _summary(document)
@@ -263,6 +313,10 @@ def _audit_file(args: argparse.Namespace) -> int:
     if args.policy:
         result = _apply_policy(args, document, result)
     sys.stdout.write(format_report(args.file, result))
+    if args.stats:
+        from ..stats.hooks import quarantine_check_notes
+
+        sys.stdout.write(quarantine_check_notes(document, _load(), _today(args)))
     return 0 if result.ok else 1
 
 
@@ -337,6 +391,16 @@ def _integer(value: str) -> int:
         return int(value)
     except ValueError:
         raise argparse.ArgumentTypeError(f"not an integer: {value}") from None
+
+
+def _non_negative_float(value: str) -> float:
+    try:
+        number = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {value}") from None
+    if number < 0:
+        raise argparse.ArgumentTypeError("must be >= 0")
+    return number
 
 
 def _rate_arg(value: str) -> float:

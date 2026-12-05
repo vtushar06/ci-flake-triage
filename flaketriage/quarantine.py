@@ -68,6 +68,12 @@ class Entry:
     issue_title: str | None = None
     issue_basis: str | None = None
     issue_needs_check: bool | None = None
+    # Filled by `quarantine --stats`. Absent means the file was written
+    # without that flag; check does not require them.
+    rate_low: float | None = None
+    rate_high: float | None = None
+    score: float | None = None
+    wasted_minutes: float | None = None
 
 
 @dataclass(frozen=True)
@@ -739,6 +745,7 @@ def _entry_lines(entry: Entry) -> list[str]:
         f"bucket = {_toml_string(entry.bucket)}",
         f"count = {entry.count}",
         f"rate = {_toml_float(entry.rate)}",
+        *_stat_lines(entry),
         f"first_seen = {entry.first_seen.isoformat()}",
         f"last_seen = {entry.last_seen.isoformat()}",
         f"expires = {entry.expires.isoformat()}",
@@ -754,6 +761,20 @@ def _entry_lines(entry: Entry) -> list[str]:
             lines.append(f"issue_basis = {_toml_string(entry.issue_basis)}")
         flagged = True if entry.issue_needs_check is None else entry.issue_needs_check
         lines.append(f"issue_needs_check = {'true' if flagged else 'false'}")
+    return lines
+
+
+def _stat_lines(entry: Entry) -> list[str]:
+    """Wilson bounds, score, and waste. Omitted when the file was not asked for them."""
+    lines: list[str] = []
+    if entry.rate_low is not None:
+        lines.append(f"rate_low = {_toml_float(entry.rate_low)}")
+    if entry.rate_high is not None:
+        lines.append(f"rate_high = {_toml_float(entry.rate_high)}")
+    if entry.score is not None:
+        lines.append(f"score = {_toml_float(entry.score)}")
+    if entry.wasted_minutes is not None:
+        lines.append(f"wasted_minutes = {_toml_float(entry.wasted_minutes)}")
     return lines
 
 
@@ -786,10 +807,22 @@ def _parse_entry(value: object, index: int) -> Entry:
     issue_title = _optional_text(value.get("issue_title"), f"{what} issue_title")
     issue_basis = _optional_text(value.get("issue_basis"), f"{what} issue_basis")
     needs = _optional_bool(value.get("issue_needs_check"), f"{what} issue_needs_check")
+    rate_low = _optional_float(value.get("rate_low"), f"{what} rate_low")
+    rate_high = _optional_float(value.get("rate_high"), f"{what} rate_high")
+    score = _optional_float(value.get("score"), f"{what} score")
+    wasted = _optional_float(value.get("wasted_minutes"), f"{what} wasted_minutes")
     if count is not None and count < 0:
         raise QuarantineError(f"{what} count is negative")
     if rate is not None and rate < 0:
         raise QuarantineError(f"{what} rate is negative")
+    for label, number in (
+        ("rate_low", rate_low),
+        ("rate_high", rate_high),
+        ("score", score),
+        ("wasted_minutes", wasted),
+    ):
+        if number is not None and number < 0:
+            raise QuarantineError(f"{what} {label} is negative")
     # A check-only row has no window dates. Audit ignores them; keep the
     # expiry date so the Entry stays fully populated.
     return Entry(
@@ -807,6 +840,10 @@ def _parse_entry(value: object, index: int) -> Entry:
         issue_title=issue_title,
         issue_basis=issue_basis,
         issue_needs_check=needs,
+        rate_low=rate_low,
+        rate_high=rate_high,
+        score=score,
+        wasted_minutes=wasted,
     )
 
 

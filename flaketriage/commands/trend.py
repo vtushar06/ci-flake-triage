@@ -19,6 +19,7 @@ from ..trend import (
     render_json,
     render_text,
     rolling_windows,
+    to_dict,
     trends,
 )
 
@@ -91,6 +92,11 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         metavar="N",
         help="minimum previous-window count for gone-quiet (default: %(default)s)",
     )
+    parser.add_argument(
+        "--stats",
+        action="store_true",
+        help="add Wilson intervals and a Fisher test of recent versus prior",
+    )
 
 
 def register(subparsers: Any) -> None:
@@ -130,9 +136,50 @@ def run(args: argparse.Namespace) -> int:
     except (TypeError, ValueError) as exc:
         print(f"trend: {exc}", file=sys.stderr)
         return 2
-    text = render_json(report) if args.json else render_text(report)
+    try:
+        if args.stats:
+            text = _with_stats(report, args.json)
+        else:
+            text = render_json(report) if args.json else render_text(report)
+    except (TypeError, ValueError) as exc:
+        print(f"trend: {exc}", file=sys.stderr)
+        return 2
     sys.stdout.write(text)
     return 0
+
+
+def _with_stats(report: Any, as_json: bool) -> str:
+    """Append rate tests. The trend classes themselves are unchanged."""
+    import json
+
+    from ..stats.hooks import trend_rows, trend_section
+
+    recent = report.recent_window
+    prior = report.prior_window
+    names = [row.signature for row in report.signatures]
+    state = _load_state()
+    if as_json:
+        body = to_dict(report)
+        body["statistics"] = trend_rows(
+            state,
+            today=report.as_of,
+            signatures=names,
+            recent_start=recent.start,
+            recent_end=recent.end,
+            prior_start=prior.start,
+            prior_end=prior.end,
+        )
+        return json.dumps(body, indent=2, ensure_ascii=False) + "\n"
+    section = trend_section(
+        state,
+        today=report.as_of,
+        signatures=names,
+        recent_start=recent.start,
+        recent_end=recent.end,
+        prior_start=prior.start,
+        prior_end=prior.end,
+    )
+    return render_text(report).rstrip("\n") + "\n\n" + section
 
 
 def main(argv: list[str] | None = None) -> int:

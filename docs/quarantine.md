@@ -187,6 +187,11 @@ file that is not valid TOML or that gives a known field the wrong type.
 | `--today DATE` | UTC today | both |
 | `--no-issues` | off | suggest |
 | `--policy FILE` | unset | both; see docs/policy.md |
+| `--stats` | off | both |
+| `--conservative` | off | suggest |
+| `--rank` | `rate` | suggest |
+| `--minutes` | 15 | suggest |
+| `--no-retry` | off | suggest |
 | `check FILE` | | check |
 
 ## Policy
@@ -198,3 +203,20 @@ policy default for the run, not a value a rule set itself. `--since` and
 `RELEASE` and `IGNORE` to the report when the policy says an otherwise OK
 row should leave the list. The rule file, the precedence, and the rate
 window are in `docs/policy.md`.
+
+## intervals
+
+`--stats` writes `rate_low`, `rate_high`, `score`, and `wasted_minutes` on
+each row. The interval is Wilson's, on distinct runs that carried the
+signature, which is the binomial version of the point rate in `rate`.
+`score` is the recency-weighted lower posterior bound from
+docs/statistics.md. `wasted_minutes` charges `--minutes` (default 15) per
+failed job and, unless `--no-retry`, the same again for the passing retry.
+
+`--conservative` drops a row whose Wilson lower bound is under `--min-rate`.
+The point rate can clear a threshold that the interval does not. The
+reason line says which bound was applied. `--rank score` or `--rank waste`
+reorders the file; the default is still the point rate.
+
+`check --stats` prints the current interval after the audit. It does not
+change the exit code, and it does not read the bounds stored in the file.

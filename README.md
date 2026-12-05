@@ -213,6 +213,15 @@ suppressed, and a digest can hold them until a batch window elapses. The
 default is a dry run. `--send` is what POSTs a webhook. GitHub text and email
 are files, and nothing is posted to GitHub. See `docs/notify.md`.
 
+## statistics
+
+`flaketriage stats` estimates a flake rate per signature and per job: a Wilson interval, a
+beta-binomial credible interval, a score that down-weights small samples and old days, and a
+ranking by estimated wasted CI minutes. `stats changes` looks for the day a rate shifted.
+`stats compare --split DATE` tests whether that split actually reduced the rate. `report
+--stats`, `trend --stats`, and `quarantine --stats` add the same intervals to those commands.
+The formulas and the flags are in docs/statistics.md.
+
 ## from another repository
 
 `action.yml` is a composite action. It installs this package and runs the commands
