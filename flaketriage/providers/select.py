@@ -14,8 +14,8 @@ different instance.
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
 
 from ..paths import corpus_path
 from ..profile import WorkspaceConfig, workspace_config
@@ -241,7 +241,7 @@ def _filter(
     value: str | None,
     explicit: bool,
     label: str,
-    check: Any,
+    check: Callable[[str], str],
 ) -> str | None:
     stored = state.get(key)
     stored_text = stored if isinstance(stored, str) and stored else None
