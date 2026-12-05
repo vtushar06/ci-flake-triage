@@ -267,7 +267,7 @@ class Evaluation:
     notes: tuple[str, ...]
 
     def summary(self) -> dict[str, int]:
-        counts = {name: 0 for name in (*_ACTION_ORDER,)}
+        counts = dict.fromkeys(_ACTION_ORDER, 0)
         for decision in self.decisions:
             counts[decision.action] = counts.get(decision.action, 0) + 1
         counts["subjects"] = len(self.decisions)

@@ -110,10 +110,7 @@ def encode_params(params: Mapping[str, object]) -> str:
     for key, value in params.items():
         if value is None:
             continue
-        if isinstance(value, bool):
-            text = "true" if value else "false"
-        else:
-            text = str(value)
+        text = ("true" if value else "false") if isinstance(value, bool) else str(value)
         pairs.append((str(key), text))
     return urlencode(pairs)
 

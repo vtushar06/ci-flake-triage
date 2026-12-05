@@ -201,10 +201,7 @@ def _parse_block_scalar(
             parts.append("")
         else:
             parts.append(" " * (indent - width) + text)
-    if style == "|":
-        body = "\n".join(parts) + "\n"
-    else:
-        body = _fold(parts)
+    body = "\n".join(parts) + "\n" if style == "|" else _fold(parts)
     return _chomp(body, chomp), index
 
 

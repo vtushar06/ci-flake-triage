@@ -204,7 +204,7 @@ def payload(analysis: Analysis, *, top: int = 0, by: str = "waste") -> dict[str,
         "duration": {
             "minutes": analysis.duration.minutes,
             "count_retry": analysis.duration.count_retry,
-            "per_job": {name: value for name, value in analysis.duration.per_job},
+            "per_job": dict(analysis.duration.per_job),
         },
         "ignored": {
             "bad_record": analysis.ignored.bad_record,

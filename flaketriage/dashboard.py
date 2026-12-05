@@ -610,10 +610,7 @@ def _points(values: Sequence[int]) -> list[tuple[float, float]]:
     inner_h = SVG_H - 2 * SVG_PAD_Y
     pts: list[tuple[float, float]] = []
     for index, value in enumerate(values):
-        if count == 1:
-            x = SVG_W / 2
-        else:
-            x = SVG_PAD_X + inner_w * index / (count - 1)
+        x = SVG_W / 2 if count == 1 else SVG_PAD_X + inner_w * index / (count - 1)
         y = SVG_PAD_Y + inner_h * (1 - (value / scale))
         pts.append((round(x, 1), round(y, 1)))
     return pts
@@ -661,10 +658,7 @@ def _latest_html(model: DashboardModel, row: SignatureRow) -> str:
     )
     label = row.example_date or ("log" if url else "-")
     sort = row.example_date
-    if url:
-        inner = f'<a href="{_esc(url)}">{_esc(label)}</a>'
-    else:
-        inner = _esc(label)
+    inner = f'<a href="{_esc(url)}">{_esc(label)}</a>' if url else _esc(label)
     return f'<td data-sort="{_esc(sort)}">{inner}</td>'
 
 

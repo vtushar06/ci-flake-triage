@@ -7,6 +7,7 @@ not edit a workflow or any other CI config.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import sys
@@ -358,10 +359,8 @@ def _write_atomic(path: Path, text: str) -> None:
             os.fsync(handle.fileno())
         os.replace(name, path)
     except Exception:
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(name)
-        except OSError:
-            pass
         raise
 
 

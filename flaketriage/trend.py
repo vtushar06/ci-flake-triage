@@ -141,7 +141,7 @@ class TrendReport:
         return self.windows[-2]
 
     def counts(self) -> dict[str, int]:
-        found = {status: 0 for status in STATUSES}
+        found = dict.fromkeys(STATUSES, 0)
         for row in self.signatures:
             found[row.status] += 1
         return found

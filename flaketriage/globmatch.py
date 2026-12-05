@@ -82,10 +82,7 @@ def compile_path(pattern: str) -> re.Pattern[str]:
     translated = _translate_path(body, pattern)
     if directory:
         translated += "(?:/.*)?"
-    if rooted:
-        source = f"^{translated}$"
-    else:
-        source = f"^(?:.*/)?{translated}$"
+    source = f"^{translated}$" if rooted else f"^(?:.*/)?{translated}$"
     return _finish(source, pattern)
 
 

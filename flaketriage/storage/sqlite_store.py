@@ -19,6 +19,7 @@ connection, so two commands in one process do not share a transaction.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -498,10 +499,8 @@ def _replace(conn: sqlite3.Connection, state: Corpus) -> None:
 
 
 def _rollback(conn: sqlite3.Connection) -> None:
-    try:
+    with contextlib.suppress(sqlite3.Error):
         conn.execute("ROLLBACK")
-    except sqlite3.Error:
-        pass
 
 
 def _run_rows(state: Corpus) -> list[dict[str, object]]:
