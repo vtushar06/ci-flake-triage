@@ -36,7 +36,11 @@ def _dashboard(args: argparse.Namespace) -> int:
     except (TypeError, ValueError) as exc:
         print(f"dashboard: {exc}", file=sys.stderr)
         return 1
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(page, encoding="utf-8")
+    try:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(page, encoding="utf-8")
+    except OSError as exc:
+        print(f"dashboard: {paths.write_error_message(exc, dest)}", file=sys.stderr)
+        return 1
     print(f"wrote {dest}")
     return 0

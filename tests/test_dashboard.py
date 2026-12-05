@@ -595,6 +595,38 @@ def test_command_rejects_a_directory(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert "directory" in capsys.readouterr().err
 
 
+def test_command_reports_a_file_where_a_directory_should_be(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from flaketriage.cli import main
+
+    blocker = tmp_path / "blocker"
+    blocker.write_text("not a directory", encoding="utf-8")
+    code = main(["--data-dir", str(tmp_path), "dashboard", "-o", str(blocker / "out.html")])
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.err.strip() == f"dashboard: {blocker} is not a directory"
+    assert "Traceback" not in captured.err
+    assert "wrote" not in captured.out
+
+
+def test_command_reports_an_unwritable_directory(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from flaketriage.cli import main
+
+    def refuse(self: Path, *args: object, **kwargs: object) -> int:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(Path, "write_text", refuse)
+    dest = tmp_path / "out.html"
+    code = main(["--data-dir", str(tmp_path), "dashboard", "-o", str(dest)])
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.err.strip() == f"dashboard: cannot write {dest}: Permission denied"
+    assert "Traceback" not in captured.err
+
+
 def test_command_reports_a_corrupt_corpus(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
