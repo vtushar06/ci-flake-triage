@@ -2,17 +2,20 @@
 
 The modules and commands as they are in the tree. Field-level notes that
 already have their own page stay there: `docs/profiles.md`,
+`docs/gitlab.md`, `docs/store.md`, `docs/serve.md`,
 `docs/trends.md`, `docs/export.md`, `docs/quarantine.md`,
 `docs/dashboard.md`, `docs/action.md`, `docs/evaluation.md`,
 `docs/tuning.md`, `docs/deploy.md`.
 
 ## short summary
 
-A read-only pipeline. It turns GitHub Actions rerun history into a corpus
-of confirmed flakes, classifies signatures from a profile, and writes
-reports a person can read. The package talks to GitHub through the `gh`
-CLI. It has no function that creates or updates an issue, a comment, or a
-workflow.
+A read-only pipeline. It turns CI retry history into a corpus of confirmed
+flakes, classifies signatures from a profile, and writes reports a person
+can read. GitHub Actions is the default provider and talks to GitHub
+through the `gh` CLI. GitLab CI is the other provider: a retried job that
+later passed, on the same pipeline, is the same confirmed flake. The
+package has no function that creates or updates an issue, a comment, a
+workflow, or a pipeline.
 
 ## objective
 
@@ -37,6 +40,13 @@ the same signature in a run nobody re-ran.
 | `flaketriage.toml` | `flaketriage/profile.py` |
 | `profiles/<name>.toml` | `flaketriage/profile.py` |
 | `causes.json`, `classify.txt` | `flaketriage/paths.py` `resource()` |
+| `store.toml` | `flaketriage/storage/config.py` |
+
+`flaketriage.toml` also selects the CI provider. `provider = "gitlab"` and
+the `gitlab_url`, `gitlab_source`, and `gitlab_ref` keys are described in
+`docs/gitlab.md` and `docs/profiles.md`. `store.toml` selects the sqlite
+corpus; JSON stays the default. `docs/store.md` and `docs/serve.md` cover
+that backend and the local browser.
 
 `resource(name)` returns `<workspace>/<name>` when that file exists, and
 the copy under `flaketriage/resources/` otherwise. The cause list and the
@@ -89,8 +99,10 @@ given key until that list is empty. `workflow_id(repo, wf_file)` returns
 the Actions id of the workflow whose `path` ends with `/` + `wf_file`, or
 raises `SystemExit` when no workflow matches.
 
-`flaketriage/cli.py` catches `ApiError`, prints the message, and returns
-1. It does not print a traceback for that case.
+`flaketriage/cli.py` catches `ApiError`, prints the message on stdout, and
+returns 1. It catches `StoreError` from the corpus backend and prints that
+message on stderr, also exiting 1. It does not print a traceback for either
+case.
 
 ## corpus
 
@@ -110,10 +122,12 @@ corroborated ones. Callers compare ids with `str()`.
   record. `no_log` is dropped when a signature is present. Extra keys on
   the corpus are kept. `migrate(migrate(s))` equals `migrate(s)`.
 - Key order is part of the file: state keys `schema`, `repo`,
-  `workflow`, `runs`, `flakes`; run keys `attempts`, `created`, `corr`;
-  flake keys `run_id`, `job_id`, `job`, `date`, `oracle`, `raw`, `sig`,
-  `context`, `no_log`, `confirmed_in_runs`, `bucket`, `why`, `model`.
-  Keys outside that list are appended in sorted order.
+  `workflow`, `provider`, `endpoint`, `source`, `ref`, `runs`, `flakes`;
+  run keys `attempts`, `created`, `corr`, `updated`; flake keys `run_id`,
+  `job_id`, `job`, `date`, `oracle`, `raw`, `sig`, `context`, `no_log`,
+  `confirmed_in_runs`, `bucket`, `why`, `model`, `web_url`.
+  Keys outside that list are appended in sorted order. A corpus that does
+  not have the provider fields keeps those keys out of the file.
 - `save_state` migrates, then `json.dumps(..., indent=1,
   ensure_ascii=False)`. Saving twice writes the same bytes.
 - The write is atomic. A temporary file is created in the same directory,
@@ -128,15 +142,16 @@ already stored stays.
 
 `flaketriage/profile.py` loads a TOML profile. `flaketriage.toml` in the
 workspace names it (`profile = "podman"`). A missing selector file means
-`podman`. The name has to match `[A-Za-z0-9][A-Za-z0-9_-]*`. The only key
-in the selector is `profile`.
+`podman`. The name has to match `[A-Za-z0-9][A-Za-z0-9_-]*`. The selector
+may also set `provider`, `gitlab_url`, `gitlab_source`, and `gitlab_ref`.
+A store setting in that file is still rejected.
 
 Resolution order for `<name>`: `<workspace>/profiles/<name>.toml`, then
 `flaketriage/resources/profiles/<name>.toml`, then
 `flaketriage/resources/<name>.toml`. The last two shipped files are
 symlinks to the copies under `profiles/`, because package data is
 `resources/*` and a wheel does not include the nested directory. Shipped
-names are `podman` and `generic`. A bad file raises `ProfileError`, a
+names are `podman`, `generic`, and `gitlab`. A bad file raises `ProfileError`, a
 `SystemExit`, with one line that starts with the file path.
 
 A profile holds `issue_label`, `stopwords`, `markers`, `infra_lines`,
@@ -191,6 +206,15 @@ that many new runs. `--created` is appended as the API `created` query.
 The module docstring records that one listing is capped at about 1000
 results, which is why a longer history is several `--created` windows.
 Run ids are the key, so overlapping windows do not double-count.
+
+GitLab is the other provider, selected with `--provider gitlab` or
+`provider = "gitlab"` in `flaketriage.toml`. A pipeline is a run. Jobs are
+read with `include_retried=true` and grouped by name. A chain whose latest
+job succeeded and an earlier job failed is the same rerun-confirmed flake.
+The attempt count stored on the run is the longest chain, and `updated_at`
+is stored so a later scan does not fetch jobs for a pipeline that has not
+changed. The client is `flaketriage/providers/gitlab/` and uses `urllib`.
+It only sends GET. `docs/gitlab.md` is the walkthrough.
 
 `extract` is `flaketriage/extract.py`. It fetches
 `repos/<repo>/actions/jobs/<job_id>/logs` for every flake that has no
@@ -533,11 +557,15 @@ repository against podman is `.github/workflows/triage.yml`, described in
 - `diff` — lines only in the failing attempt
 - `trend` — flag new, rising, and gone-quiet signatures
 - `dashboard` — write a self-contained HTML report of the corpus
+- `store` — migrate, export, check, or vacuum the corpus
+- `serve` — serve the corpus in a browser and as JSON
 
-`--data-dir DIR` is an option of the top-level parser, so it goes before
-the command name. Placing it after the command name exits 2 as an
-unrecognized argument. `--version` and `-h` exit 0. A usage error exits 2.
-An `ApiError` exits 1 with the message on stdout. A `SystemExit` raised by
+`--data-dir DIR` and the provider flags (`--provider`, `--gitlab-url`,
+`--gitlab-source`, `--gitlab-ref`) are options of the top-level parser.
+They are accepted before the command name. The provider flags are also
+accepted after it. `--version` and `-h` exit 0. A usage error exits 2.
+An `ApiError` exits 1 with the message on stdout. A `StoreError` exits 1
+with the message on stderr. A `SystemExit` raised by
 a command (a bad profile, a missing workflow, `corroborate` with no
 corpus) is not caught in `main`. Python prints that message to stderr and
 exits 1 when the exit code is a string.
@@ -549,7 +577,8 @@ list above. `flaketriage check` is the lookup command.
 Registration order in `flaketriage/cli.py` is `commands/acquire.py`,
 `commands/lookup.py`, `commands/reports.py`, `commands/export.py`,
 `commands/quarantine.py`, `commands/model.py`, `commands/forensics.py`,
-`commands/trend.py`, `commands/dashboard.py`.
+`commands/trend.py`, `commands/dashboard.py`, `commands/store.py`,
+`commands/serve.py`.
 `flaketriage/commands/__init__.py` does not register commands.
 
 These help lines exit 0:
@@ -573,6 +602,8 @@ flaketriage journal -h
 flaketriage diff -h
 flaketriage trend -h
 flaketriage dashboard -h
+flaketriage store -h
+flaketriage serve -h
 ```
 
 ## what is built
@@ -581,7 +612,8 @@ Each module named on this page is in the package, and each command in the
 list above is registered.
 
 Shipped and covered by the test suite: the GitHub client and its error
-types, the schema-2 corpus and its atomic write, workspace resolution,
+types, the GitLab provider, the schema-2 corpus and its atomic write, the
+sqlite backend, the local browser, workspace resolution,
 profiles, signatures, classify, scan, extract, corroborate, journal, the
 attempt diff, match, check, the report model and its markdown, JSON, and
 weekly renderers, propose, trend, export, quarantine, the dashboard, the

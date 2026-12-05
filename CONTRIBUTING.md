@@ -6,7 +6,7 @@ Python 3.11 or newer. From a checkout:
 python3 -m pip install -e ".[dev]"
 ```
 
-Real commands need a logged-in `gh`. The tests do not: they fail if a test reaches `gh` or the network. Use `tests/fakegh.py` when a test needs a GitHub response.
+Real GitHub commands need a logged-in `gh`. Real GitLab commands need `GITLAB_TOKEN` in the environment. The tests do not: they fail if a test reaches `gh` or the network. Use `tests/fakegh.py` when a test needs a GitHub response, and `tests/fakegitlab.py` when it needs a GitLab response.
 
 Four checks, the same ones CI runs:
 

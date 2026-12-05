@@ -85,7 +85,21 @@ file and the key. No traceback.
 - a `profile` value that is not a plain name (`podman`, `generic`, `my-ci`)
 - a name that does not resolve to a file
 
-`flaketriage.toml` has the same rule: the only key is `profile`.
+`flaketriage.toml` may also name the CI provider. `profile` is still required
+when the file exists. The other keys are optional:
+
+```toml
+profile = "gitlab"
+provider = "github"          # or gitlab; default github
+gitlab_url = "https://gitlab.example.com"
+gitlab_source = "push"       # only with provider = "gitlab"
+gitlab_ref = "main"          # only with provider = "gitlab"
+```
+
+`provider` is `github` or `gitlab`. A GitLab key without `provider = "gitlab"`
+is rejected. `gitlab_url` is the instance, not a token; the token stays in
+`GITLAB_TOKEN`. Command-line flags override these keys. docs/gitlab.md is
+the rest of that setup.
 
 ## still hard-coded
 

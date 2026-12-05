@@ -3,6 +3,7 @@
 ``workspace`` points the tool at a temporary directory so a test cannot write
 the real corpus. The guard fails a test that shells out to ``gh`` or opens a
 network connection. A test that needs a GitHub response installs ``fakegh``.
+A test that needs a GitLab response installs ``fakegitlab``.
 """
 
 import socket
@@ -13,6 +14,19 @@ from pathlib import Path
 
 import pytest
 from flaketriage import paths
+from flaketriage.providers.select import reset as reset_provider
+
+_CI_ENV = (
+    "GITLAB_URL",
+    "GITLAB_HOST",
+    "GITLAB_TOKEN",
+    "GITLAB_PRIVATE_TOKEN",
+    "GITLAB_TOKEN_TYPE",
+    "CI_JOB_TOKEN",
+    "GITLAB_HTTP_TIMEOUT",
+    "GITLAB_TRACE_MAX_BYTES",
+    "GITLAB_CA_BUNDLE",
+)
 
 _REAL_RUN = subprocess.run
 
@@ -20,9 +34,13 @@ _REAL_RUN = subprocess.run
 @pytest.fixture(autouse=True)
 def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     paths.set_data_dir(None)
+    reset_provider()
+    for name in _CI_ENV:
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("FLAKETRIAGE_HOME", str(tmp_path))
     yield tmp_path
     paths.set_data_dir(None)
+    reset_provider()
 
 
 @pytest.fixture(autouse=True)

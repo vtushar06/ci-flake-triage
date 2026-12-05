@@ -1,8 +1,10 @@
 # ci-flake-triage
 
-A pipeline that finds confirmed flakes in a GitHub Actions workflow, classifies them, matches
+A pipeline that finds confirmed flakes in GitHub Actions or GitLab CI, classifies them, matches
 them against the repo's open flake issues, and writes the report a reviewer can actually use.
-It needs no change to the CI it watches. It reads only what the GitHub API already stores.
+It needs no change to the CI it watches. It reads only what that CI already stores. GitHub is
+the default. GitLab is `--provider gitlab`; the setup, the token, and the self-hosted URL are
+in `docs/gitlab.md`.
 
 I built it against podman's CI, on that project's `ci` workflow after the move off Cirrus.
 The committed corpus is that history. The daily job rewrites `reports/`, so the live counts
@@ -59,6 +61,7 @@ database instead; JSON stays the default. See docs/store.md.
 
 ```
 flaketriage scan podman-container-tools/podman ci.yml
+flaketriage --provider gitlab scan group/project .gitlab-ci.yml
 flaketriage extract
 flaketriage corroborate          # known flakes in runs nobody re-ran
 flaketriage report               # known-flakes.md and known-flakes.json
@@ -73,7 +76,7 @@ flaketriage eval                 # measure the model against hand labels
 ```
 
 `flaketriage --version` prints the version. `-h` exits 0. A bad invocation exits 2.
-A failed GitHub request prints the reason and exits 1.
+A failed provider request prints the reason and exits 1.
 
 `scan` takes `--limit` and `--created A..B`. `extract --retry-no-log` queues logs
 that were filed as missing.
@@ -85,7 +88,7 @@ block, to a small model and stores the verdict in its own field. It never overri
 rule bucket. docs/tuning.md is how a maintainer changes its behaviour, and docs/evaluation.md
 is how they know whether the change helped.
 
-Read-only against GitHub. There is no code path in this package that can post. State lives
+Read-only against the CI provider. There is no code path in this package that can post, retry a job, or comment on an issue. State lives
 in `data/corpus.json` (or the sqlite database named by `store.toml`) and scanning is
 incremental, so after the first pass a daily run only touches new runs.
 

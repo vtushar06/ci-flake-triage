@@ -9,8 +9,9 @@ shipped a report with wrong entries, so this one refuses to.
 import re
 from typing import Any
 
-from . import gh
 from .profile import active
+from .providers.select import provider_for
+from .store import load_state
 
 
 def _tokens(text: str) -> set[str]:
@@ -18,29 +19,12 @@ def _tokens(text: str) -> set[str]:
 
 
 def fetch_issues(repo: str | None, label: str | None = None) -> list[dict[str, Any]]:
-    # the issues endpoint returns a bare list, so page manually.
-    # the label is the profile's unless the caller names one.
+    # The label is the profile's unless the caller names one. Which server
+    # answers is the corpus provider: a GitLab corpus must not be matched
+    # against GitHub issues.
     if label is None:
         label = active().issue_label
-    out = []
-    page = 1
-    while True:
-        data = gh.api(f"repos/{repo}/issues?state=open&labels={label}&per_page=100&page={page}")
-        if not data:
-            break
-        for issue in data:
-            if "pull_request" not in issue:
-                out.append(
-                    {
-                        "number": issue["number"],
-                        "title": issue["title"],
-                        "body": issue.get("body") or "",
-                    }
-                )
-        if len(data) < 100:
-            break
-        page += 1
-    return out
+    return provider_for(load_state()).issues(repo, label)
 
 
 def match(signatures: dict[str, int], issues: list[dict[str, Any]]) -> list[dict[str, Any]]:

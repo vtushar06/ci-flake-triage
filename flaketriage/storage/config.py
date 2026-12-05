@@ -1,7 +1,8 @@
 """Which corpus backend this process uses.
 
-``flaketriage.toml`` accepts only ``profile``. A store setting there would
-be rejected as an unknown key, so the backend lives in ``store.toml`` at
+``flaketriage.toml`` names the profile and, optionally, the CI provider.
+A store setting there is rejected as an unknown key, so the backend lives
+in ``store.toml`` at
 the workspace root (next to that file) and in two environment variables
 that override the file:
 

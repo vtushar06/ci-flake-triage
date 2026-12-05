@@ -11,8 +11,8 @@ def register(subparsers: Any) -> None:
         "scan",
         help="walk completed runs and record failed-then-passed jobs",
     )
-    scan.add_argument("repo", help="owner/name")
-    scan.add_argument("workflow", help="workflow file name, for example ci.yml")
+    scan.add_argument("repo", help="owner/name, or a GitLab group/project")
+    scan.add_argument("workflow", help="workflow file, for example ci.yml or .gitlab-ci.yml")
     scan.add_argument("--limit", type=int, help="stop after this many new runs")
     scan.add_argument("--created", help="window YYYY-MM-DD..YYYY-MM-DD")
     scan.set_defaults(func=_scan)

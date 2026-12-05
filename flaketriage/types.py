@@ -14,6 +14,9 @@ class RunRecord(TypedDict):
     attempts: int
     created: str
     corr: NotRequired[bool]
+    # GitLab pipeline updated_at. A later scan skips the job list when it
+    # still matches. GitHub runs do not carry it.
+    updated: NotRequired[str]
 
 
 class ModelVerdict(TypedDict, total=False):
@@ -40,6 +43,9 @@ class Flake(TypedDict):
     bucket: NotRequired[str]
     why: NotRequired[str]
     model: NotRequired[ModelVerdict]
+    # The job URL GitLab returned. Reports use it only when it matches the
+    # URL this tool would build for the same project and job.
+    web_url: NotRequired[str]
 
 
 class Corpus(TypedDict):
@@ -48,3 +54,9 @@ class Corpus(TypedDict):
     runs: dict[str, RunRecord]
     flakes: list[Flake]
     schema: NotRequired[int]
+    # Missing on a corpus written before providers existed. Readers treat
+    # that as github. endpoint/source/ref are set by a GitLab scan.
+    provider: NotRequired[str]
+    endpoint: NotRequired[str]
+    source: NotRequired[str]
+    ref: NotRequired[str]

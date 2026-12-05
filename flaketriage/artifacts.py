@@ -15,7 +15,10 @@ from typing import Any
 
 from . import gh
 from .paths import journals_dir
+from .providers.gitlab.provider import GitLabProvider
+from .providers.select import provider_for
 from .store import load_state
+from .types import Flake
 
 
 def _artifact_names(job_name: str) -> list[str]:
@@ -55,6 +58,9 @@ def fetch(job_id: str, log: Callable[..., None] = print) -> str | None:
         return None
 
     wanted = _artifact_names(flake["job"])
+    provider = provider_for(state)
+    if isinstance(provider, GitLabProvider):
+        return _fetch_gitlab(provider, repo or "", flake, wanted, log)
     arts = gh.api(f"repos/{repo}/actions/runs/{flake['run_id']}/artifacts?per_page=100")
     hits = sorted(
         (item for item in (arts or {}).get("artifacts", []) if item["name"] in wanted),
@@ -97,6 +103,46 @@ def fetch(job_id: str, log: Callable[..., None] = print) -> str | None:
     directory = journals_dir()
     directory.mkdir(parents=True, exist_ok=True)
     out = directory / f"{job_id}.log"
+    out.write_bytes(payload)
+    log(f"wrote {out} ({out.stat().st_size} bytes)")
+    return str(out)
+
+
+def _fetch_gitlab(
+    provider: GitLabProvider,
+    repo: str,
+    flake: Flake,
+    wanted: Sequence[str],
+    log: Callable[..., None],
+) -> str | None:
+    """The failing job's artifact archive.
+
+    GitLab keeps that archive on the job that produced it. The corpus job
+    id is the failed attempt, so the passing retry's archive is a different
+    job and is not the one read here.
+    """
+    blob = provider.artifact_zip(repo, str(flake["job_id"]))
+    if blob is None:
+        log(f"no artifact archive on job {flake['job_id']}")
+        return None
+    if not blob:
+        log("download failed")
+        return None
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(blob))
+    except zipfile.BadZipFile:
+        log(f"artifact archive for job {flake['job_id']} is not a zip")
+        return None
+    with archive:
+        member = pick_zip_member(archive.namelist(), wanted)
+        if member is None:
+            found = [name for name in archive.namelist() if name and not name.endswith("/")]
+            log(f"archive has no member named {' or '.join(wanted)}; found {found[:8]}")
+            return None
+        payload = archive.read(member)
+    directory = journals_dir()
+    directory.mkdir(parents=True, exist_ok=True)
+    out = directory / f"{flake['job_id']}.log"
     out.write_bytes(payload)
     log(f"wrote {out} ({out.stat().st_size} bytes)")
     return str(out)

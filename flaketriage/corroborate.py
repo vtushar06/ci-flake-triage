@@ -29,10 +29,10 @@ re-run to green, and anything with no framework marker at all.
 
 from collections.abc import Callable
 
-from . import gh
 from .classify import classify
 from .extract import log_unavailable
-from .signatures import find_failure, normalise
+from .providers.select import provider_for
+from .signatures import find_failure, normalise, prepare_log
 from .store import CORROBORATED, RERUN, load_state, save_state
 from .types import Corpus, Flake
 
@@ -80,6 +80,10 @@ def signature_of(text: str) -> tuple[str, str]:
     return raw, normalise(raw)
 
 
+def _prepared(text: str, provider: str) -> str:
+    return prepare_log(text, provider)
+
+
 def corroborate(
     limit: int | None = None,
     created: str | None = None,
@@ -104,63 +108,65 @@ def corroborate(
 
     seen = {(str(flake["run_id"]), str(flake["job_id"])) for flake in state["flakes"]}
     scanned = added = nolog = 0
+    provider = provider_for(state)
     try:
-        wid = gh.workflow_id(repo, workflow or "")
-        path = f"repos/{repo}/actions/workflows/{wid}/runs?status=completed"
-        if created:
-            path += f"&created={created}"
-        for run in gh.paginate(path, "workflow_runs"):
-            rid = str(run["id"])
+        workflow_ref = provider.resolve_workflow(repo, workflow or "")
+        for run in provider.completed_runs(workflow_ref, created=created):
+            rid = run.id
             entry = state["runs"].get(rid)
-            # only runs the rerun oracle cannot help with, and only failing ones
-            if run["run_attempt"] > 1 or run["conclusion"] != "failure":
+            # only runs the rerun oracle cannot help with, and only failing ones.
+            # GitLab does not know the attempt count until jobs are loaded, so
+            # a zero means "not loaded yet" and is checked again below.
+            if run.attempts > 1 or run.conclusion != "failure":
                 continue
             if entry and entry.get("corr"):
                 continue  # incremental: already corroborate-scanned
             if limit and scanned >= limit:
                 break
+            loaded = provider.with_jobs(run)
+            if loaded.attempts > 1:
+                continue
 
             # held until every job on this run has been read, so a failure
             # halfway does not mark the run done or keep a partial flake
             pending: list[Flake] = []
             missed = 0
-            for job in gh.paginate(f"repos/{repo}/actions/runs/{rid}/jobs", "jobs"):
-                if job["conclusion"] != "failure":
-                    continue
+            for job in provider.failed_jobs(loaded):
                 # aggregate gate jobs go red whenever any real job does
-                if job["name"].lower().startswith("total "):
+                if job.name.lower().startswith("total "):
                     continue
-                job_id = str(job["id"])
+                job_id = job.id
                 if (rid, job_id) in seen:
                     continue
-                text = gh.api_text(f"repos/{repo}/actions/jobs/{job_id}/logs")
+                text = provider.job_log(repo, job_id)
+                if text is not None:
+                    text = _prepared(text, provider.name)
                 if text is None or log_unavailable(text):
                     missed += 1
                     continue
                 raw, sig = signature_of(text)
                 if not sig or sig not in known:
                     continue
-                pending.append(
-                    {
-                        "run_id": rid,
-                        "job_id": job_id,
-                        "job": job["name"],
-                        "date": run["created_at"][:10],
-                        "raw": raw,
-                        "sig": sig,
-                        "oracle": CORROBORATED,
-                        "confirmed_in_runs": known[sig],
-                    }
-                )
+                record: Flake = {
+                    "run_id": rid,
+                    "job_id": job_id,
+                    "job": job.name,
+                    "date": loaded.created_at[:10],
+                    "raw": raw,
+                    "sig": sig,
+                    "oracle": CORROBORATED,
+                    "confirmed_in_runs": known[sig],
+                }
+                if job.web_url:
+                    record["web_url"] = job.web_url
+                pending.append(record)
 
             state["flakes"].extend(pending)
             for record in pending:
                 seen.add((rid, str(record["job_id"])))
             added += len(pending)
             nolog += missed
-            state["runs"].setdefault(
-                rid, {"attempts": run["run_attempt"], "created": run["created_at"][:10]}
-            )
+            state["runs"].setdefault(rid, provider.run_record(loaded))
             state["runs"][rid]["corr"] = True
             scanned += 1
             if scanned % 10 == 0:

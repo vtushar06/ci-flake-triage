@@ -13,8 +13,8 @@ touches the new runs.
 
 from collections.abc import Callable
 
-from . import gh
 from .paths import corpus_path
+from .providers.select import provider_for
 from .store import RERUN, load_state, save_state, upgrade_to_rerun
 from .types import Corpus, Flake, RunRecord
 
@@ -38,80 +38,75 @@ def scan(
     raised, so the next pass continues from there instead of starting over.
     """
     state = load_state()
-    if state["repo"] and state["repo"] != repo:
+    provider = provider_for(state)
+    # GitHub: a corpus for another owner/name is refused before any request.
+    # GitLab may be addressed by a numeric id, so the canonical path is
+    # known only after the project lookup below.
+    if provider.name != "gitlab" and state["repo"] and state["repo"] != repo:
         raise SystemExit(
             f"state in {corpus_path()} is for {state['repo']}; delete it to scan {repo}"
         )
     # resolve the workflow before touching state, so a typo does not
     # rewrite the corpus's repo
-    wid = gh.workflow_id(repo, wf_file)
-    state["repo"], state["workflow"] = repo, wf_file
+    workflow = provider.resolve_workflow(repo, wf_file)
+    if state["repo"] and state["repo"] != workflow.repo:
+        raise SystemExit(
+            f"state in {corpus_path()} is for {state['repo']}; delete it to scan {workflow.repo}"
+        )
+    state["repo"] = workflow.repo
+    state["workflow"] = wf_file
+    state["provider"] = provider.name
+    if provider.name == "gitlab":
+        state["endpoint"] = provider.endpoint
+        if provider.source:
+            state["source"] = provider.source
+        if provider.ref:
+            state["ref"] = provider.ref
     index: dict[tuple[str, str], Flake] = {
         (str(flake["run_id"]), str(flake["job_id"])): flake for flake in state["flakes"]
     }
     processed = 0
 
-    path = f"repos/{repo}/actions/workflows/{wid}/runs?status=completed"
-    if created:
-        path += f"&created={created}"
     try:
-        for run in gh.paginate(path, "workflow_runs"):
-            rid = str(run["id"])
+        for run in provider.completed_runs(workflow, created=created):
+            rid = run.id
             if limit and processed >= limit:
                 break
             prev = state["runs"].get(rid)
-            if prev and prev["attempts"] >= run["run_attempt"]:
+            if provider.already_scanned(prev, run):
                 continue  # incremental: already done at this attempt count
-            # a run seen earlier at a lower attempt count was re-run since -
-            # skipping it here would lose its flakes for good
-            entry: RunRecord = {"attempts": run["run_attempt"], "created": run["created_at"][:10]}
+            # A run seen earlier at a lower attempt count was re-run since.
+            # Skipping it here would lose its flakes for good. A missing
+            # attempt is an empty job list (404), and an outage raises, so
+            # this run is not recorded as done.
+            loaded = provider.with_jobs(run)
+            entry: RunRecord = provider.run_record(loaded)
             fresh: list[Flake] = []
             upgrades: list[Flake] = []
 
-            if run["run_attempt"] > 1:
-                # jobs that failed on any earlier attempt... A None from the API
-                # here means the attempt data is gone (404); an outage raises
-                # inside gh.api instead, so this run is not recorded as done.
-                failed: dict[str, str] = {}
-                for attempt in range(1, run["run_attempt"]):
-                    jobs = list(
-                        gh.paginate(
-                            f"repos/{repo}/actions/runs/{rid}/attempts/{attempt}/jobs",
-                            "jobs",
-                        )
-                    )
-                    for job in jobs:
-                        if job["conclusion"] == "failure":
-                            failed[job["name"]] = str(job["id"])
-                # ...and passed on the final one. Aggregate jobs ("Total Success"
-                # style) fail whenever any real job fails, so they double-count.
-                if failed:
-                    final = {
-                        job["name"]: job["conclusion"]
-                        for job in gh.paginate(
-                            f"repos/{repo}/actions/runs/{rid}/attempts/{run['run_attempt']}/jobs",
-                            "jobs",
-                        )
+            if loaded.attempts > 1:
+                # Aggregate jobs ("Total Success" style) fail whenever any
+                # real job fails, so they double-count.
+                for confirmed in provider.failed_then_passed(loaded):
+                    if confirmed.name.lower().startswith("total "):
+                        continue
+                    existing = index.get((rid, confirmed.job_id))
+                    if existing is not None:
+                        # corroborated earlier, re-run since: one record,
+                        # the stronger oracle, the signature we already have
+                        if existing.get("oracle", RERUN) != RERUN:
+                            upgrades.append(existing)
+                        continue
+                    flake: Flake = {
+                        "run_id": rid,
+                        "job_id": confirmed.job_id,
+                        "job": confirmed.name,
+                        "date": loaded.created_at[:10],
+                        "oracle": RERUN,
                     }
-                    for name, job_id in failed.items():
-                        if final.get(name) != "success" or name.lower().startswith("total "):
-                            continue
-                        existing = index.get((rid, job_id))
-                        if existing is not None:
-                            # corroborated earlier, re-run since: one record,
-                            # the stronger oracle, the signature we already have
-                            if existing.get("oracle", RERUN) != RERUN:
-                                upgrades.append(existing)
-                            continue
-                        fresh.append(
-                            {
-                                "run_id": rid,
-                                "job_id": job_id,
-                                "job": name,
-                                "date": run["created_at"][:10],
-                                "oracle": RERUN,
-                            }
-                        )
+                    if confirmed.web_url:
+                        flake["web_url"] = confirmed.web_url
+                    fresh.append(flake)
 
             for flake in upgrades:
                 upgrade_to_rerun(flake)

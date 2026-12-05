@@ -10,8 +10,8 @@ runs share is noise.
 import re
 from collections.abc import Callable
 
-from . import gh
-from .signatures import normalise
+from .providers.select import provider_for
+from .signatures import normalise, prepare_log
 from .store import load_state
 from .types import Corpus, Flake
 
@@ -42,19 +42,12 @@ def logs_for(state: Corpus, flake: Flake) -> tuple[str | None, str | None]:
     repo = state["repo"]
     if not repo:
         return None, None
-    fail = gh.api_text(f"repos/{repo}/actions/jobs/{flake['job_id']}/logs")
-    run = gh.api(f"repos/{repo}/actions/runs/{flake['run_id']}")
-    if not run:
-        return fail, None
-    final = run["run_attempt"]
-    jobs = list(
-        gh.paginate(
-            f"repos/{repo}/actions/runs/{flake['run_id']}/attempts/{final}/jobs",
-            "jobs",
-        )
-    )
-    twin = next((job for job in jobs if job["name"] == flake["job"]), None)
-    ok = gh.api_text(f"repos/{repo}/actions/jobs/{twin['id']}/logs") if twin else None
+    provider = provider_for(state)
+    fail, ok = provider.logs_for_diff(repo, flake)
+    if fail is not None:
+        fail = prepare_log(fail, provider.name)
+    if ok is not None:
+        ok = prepare_log(ok, provider.name)
     return fail, ok
 
 

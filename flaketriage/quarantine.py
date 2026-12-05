@@ -213,6 +213,8 @@ def build(
 
     links = _links(picks, issues)
     repo = _optional_str(state.get("repo"))
+    provider = _optional_str(state.get("provider")) or "github"
+    endpoint = _optional_str(state.get("endpoint"))
     window_start, window_end = min(run_days), max(run_days)
     entries = tuple(
         _entry(
@@ -226,6 +228,8 @@ def build(
             min_count=min_count,
             min_rate=min_rate,
             ttl_days=ttl_days,
+            provider=provider,
+            endpoint=endpoint,
         )
         for pick in picks
     )
@@ -594,6 +598,8 @@ def _entry(
     min_count: int,
     min_rate: float,
     ttl_days: int,
+    provider: str = "github",
+    endpoint: str | None = None,
 ) -> Entry:
     issue: int | None = None
     issue_url: str | None = None
@@ -604,7 +610,7 @@ def _entry(
         number = link.get("issue")
         if isinstance(number, int) and not isinstance(number, bool):
             issue = number
-            issue_url = _issue_url(repo, number)
+            issue_url = _issue_url(repo, number, provider=provider, endpoint=endpoint)
             title = link.get("title")
             basis = link.get("basis")
             issue_title = title if isinstance(title, str) and title else None
@@ -648,7 +654,17 @@ def _noun(count: int, word: str) -> str:
     return word + "s"
 
 
-def _issue_url(repo: str | None, number: int) -> str | None:
+def _issue_url(
+    repo: str | None,
+    number: int,
+    *,
+    provider: str = "github",
+    endpoint: str | None = None,
+) -> str | None:
+    if provider == "gitlab":
+        from .providers.links import issue_url
+
+        return issue_url(repo, number, provider="gitlab", endpoint=endpoint)
     if not repo or repo.count("/") != 1:
         return None
     owner, name = repo.split("/", 1)

@@ -10,8 +10,9 @@ hold that document.
   backend says so, so `scan`, `extract`, `corroborate`, `report`, `trend`,
   and `quarantine` do not change.
 
-`flaketriage.toml` accepts only `profile`. A store setting there is rejected
-as an unknown key, so the backend is `store.toml` in the workspace root:
+`flaketriage.toml` names the profile and the CI provider. A store setting
+there is rejected as an unknown key, so the backend is `store.toml` in the
+workspace root:
 
 ```toml
 backend = "sqlite"
