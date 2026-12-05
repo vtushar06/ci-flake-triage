@@ -52,7 +52,8 @@ the dev extra.
 State is the current directory (`data/corpus.json`, `reports/`), unless you pass
 `--data-dir` or set `FLAKETRIAGE_HOME`. That directory is the workspace root, not the
 `data/` folder inside it. A `causes.json` or `classify.txt` in the workspace overrides
-the copy shipped in the package.
+the copy shipped in the package. `store.toml` can point the same commands at a sqlite
+database instead; JSON stays the default. See docs/store.md.
 
 ## run it
 
@@ -85,8 +86,8 @@ rule bucket. docs/tuning.md is how a maintainer changes its behaviour, and docs/
 is how they know whether the change helped.
 
 Read-only against GitHub. There is no code path in this package that can post. State lives
-in `data/corpus.json` and scanning is incremental, so after the first pass a daily run only
-touches new runs.
+in `data/corpus.json` (or the sqlite database named by `store.toml`) and scanning is
+incremental, so after the first pass a daily run only touches new runs.
 
 It runs itself: `.github/workflows/triage.yml` does the scan daily, runs the tests first, and
 commits the refreshed corpus and reports back to the repo, so `reports/` on the default branch
@@ -161,6 +162,7 @@ and silently answers the wrong question.
 - `flaketriage/` - the package, stdlib only
 - `flaketriage/resources/` - the cause list and the classify prompt, bundled with the package
 - `data/corpus.json` - full scan state; buckets are derived when the report is built
+- `docs/store.md` - the sqlite backend, the schema, and `store migrate`
 - `reports/known-flakes.md` - generated: every signature, bucketed, with issue candidates
 - `reports/known-flakes.json` - the same report as data
 - `reports/weekly.md` - generated: the last seven UTC days
@@ -200,6 +202,14 @@ token, and a workflow to copy are in `docs/action.md`.
 `flaketriage dashboard` writes `reports/dashboard.html`, one self-contained page of the
 local corpus: the counts, the buckets, a daily sparkline, and every signature. Click a
 column heading to sort. It does not call GitHub. docs/dashboard.md describes the page.
+
+## store
+
+`flaketriage store migrate` rewrites the corpus to schema 2, or copies it into sqlite.
+`store export` writes that database back as the same JSON `save_state` produces.
+`store check` exits 1 when the file or its indexes do not match the documents, and
+`store vacuum` compacts the file. The daily commands keep calling `load_state`.
+docs/store.md is the schema and the WAL rules.
 
 ## security and updates
 

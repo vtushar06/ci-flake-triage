@@ -12,6 +12,8 @@ from typing import cast
 from . import __version__, gh, paths
 from .commands import acquire, dashboard, export, forensics, lookup, quarantine, reports, trend
 from .commands import model as model_cmd
+from .commands import store as store_cmd
+from .storage.errors import StoreError
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -35,6 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     forensics.register(subparsers)
     trend.register(subparsers)
     dashboard.register(subparsers)
+    store_cmd.register(subparsers)
     return parser
 
 
@@ -59,6 +62,9 @@ def main(argv: list[str] | None = None) -> int:
         return command(args)
     except gh.ApiError as exc:
         print(exc)
+        return 1
+    except StoreError as exc:
+        print(exc, file=sys.stderr)
         return 1
 
 

@@ -6,10 +6,15 @@ corroborated ones, so the same job became two records once a run was
 corroborated and later re-run. Loading folds those pairs into the rerun
 record and keeps the signature the earlier fetch already had.
 
-Writes go to a temporary file in the same directory, fsync, then replace,
-then fsync the directory. A crash mid-write leaves the previous corpus
-in place. The bytes are ``json.dumps(..., indent=1)``, which is what the
-corpus on disk already is, and saving twice produces the same bytes.
+The default backend is ``data/corpus.json``. Writes go to a temporary file
+in the same directory, fsync, then replace, then fsync the directory. A
+crash mid-write leaves the previous corpus in place. The bytes are
+``json.dumps(..., indent=1)``, which is what the corpus on disk already is,
+and saving twice produces the same bytes.
+
+``store.toml`` or ``FLAKETRIAGE_STORE=sqlite`` selects the sqlite backend.
+``load_state`` and ``save_state`` keep the same signatures either way.
+Indexed reads live on :func:`flaketriage.storage.open_store`.
 """
 
 import json
@@ -18,7 +23,6 @@ import tempfile
 from pathlib import Path
 from typing import Any, cast
 
-from .paths import corpus_path
 from .types import Corpus, Flake, RunRecord
 
 SCHEMA = 2
@@ -160,12 +164,21 @@ def migrate(state: Any) -> Corpus:
     return cast(Corpus, _ordered(merged, _STATE_KEYS))
 
 
+def corpus_text(state: Corpus) -> str:
+    """Canonical schema-2 JSON. Saving it twice produces the same bytes."""
+    return json.dumps(migrate(state), indent=1, ensure_ascii=False)
+
+
 def load_state() -> Corpus:
-    path = corpus_path()
-    if not path.is_file():
-        return empty_state()
-    with path.open(encoding="utf-8") as handle:
-        return migrate(json.load(handle))
+    """The corpus from the configured backend.
+
+    The default is ``data/corpus.json``. A missing file is an empty schema-2
+    corpus and creates nothing. ``store.toml`` or ``FLAKETRIAGE_STORE``
+    selects sqlite; this function keeps the same signature either way.
+    """
+    from .storage import open_store
+
+    return open_store().load()
 
 
 def _atomic_write(path: Path, text: str) -> None:
@@ -192,5 +205,7 @@ def _atomic_write(path: Path, text: str) -> None:
 
 
 def save_state(state: Corpus) -> None:
-    path = corpus_path()
-    _atomic_write(path, json.dumps(migrate(state), indent=1, ensure_ascii=False))
+    """Replace the configured corpus. The write commits completely or not at all."""
+    from .storage import open_store
+
+    open_store().save(state)
