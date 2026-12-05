@@ -576,16 +576,16 @@ def _compare(left: Any, op: str, right: Any) -> bool:
         first = _render_expr_piece(left)
         second = _render_expr_piece(right)
     if op == "==":
-        return first == second
+        return bool(first == second)
     if op == "!=":
-        return first != second
+        return bool(first != second)
     if op == ">":
-        return first > second
+        return bool(first > second)
     if op == "<":
-        return first < second
+        return bool(first < second)
     if op == ">=":
-        return first >= second
-    return first <= second
+        return bool(first >= second)
+    return bool(first <= second)
 
 
 def _both_numbers(left: Any, right: Any) -> bool:
