@@ -10,7 +10,17 @@ from collections.abc import Callable
 from typing import cast
 
 from . import __version__, gh, paths
-from .commands import acquire, dashboard, export, forensics, lookup, quarantine, reports, trend
+from .commands import (
+    acquire,
+    dashboard,
+    export,
+    forensics,
+    lookup,
+    quarantine,
+    reports,
+    serve,
+    trend,
+)
 from .commands import model as model_cmd
 from .commands import store as store_cmd
 from .storage.errors import StoreError
@@ -38,6 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     trend.register(subparsers)
     dashboard.register(subparsers)
     store_cmd.register(subparsers)
+    serve.register(subparsers)
     return parser
 
 

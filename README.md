@@ -211,6 +211,15 @@ column heading to sort. It does not call GitHub. docs/dashboard.md describes the
 `store vacuum` compacts the file. The daily commands keep calling `load_state`.
 docs/store.md is the schema and the WAL rules.
 
+## local browser
+
+`flaketriage serve` reads the corpus on disk and serves it at
+`http://127.0.0.1:8765/`. The HTML pages and the JSON API under `/api/` are
+the same numbers as the dashboard and the known-flakes report. `/openapi.json`
+describes the routes. The process does not call GitHub and does not write
+the corpus. Attempt diffs need a local `--logs` directory, and draft comments
+need a local `--issues` file. docs/serve.md is the map.
+
 ## security and updates
 
 Report a vulnerability the way `SECURITY.md` describes. Do not put a token or a full
