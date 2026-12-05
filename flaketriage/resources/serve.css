@@ -1,0 +1,161 @@
+:root {
+  color-scheme: light;
+  --ink: #1a1a1a;
+  --muted: rgba(0, 0, 0, 0.64);
+  --line: #d8d8d2;
+  --bg: #fff;
+  --pad: 1.25rem;
+  --warn: #6b3a00;
+  --warn-bg: #fff6e8;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.skip {
+  position: absolute;
+  left: 0.5rem;
+  top: -3rem;
+  background: #fff;
+  padding: 0.3rem 0.6rem;
+}
+.skip:focus { top: 0.5rem; }
+header, main, footer, nav {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding-left: var(--pad);
+  padding-right: var(--pad);
+}
+header { padding-top: 1.5rem; }
+h1 {
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  margin: 0.15rem 0 0.35rem;
+}
+h2 { font-size: 0.95rem; font-weight: 600; margin: 1.6rem 0 0.45rem; }
+.kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.meta, .muted { color: var(--muted); font-size: 0.875rem; }
+.warning {
+  background: var(--warn-bg);
+  color: var(--warn);
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #ecd7b2;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  padding-top: 0.4rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--line);
+}
+nav a { color: inherit; text-decoration: none; }
+nav a[aria-current="page"] { font-weight: 600; text-decoration: underline; }
+nav a:hover { text-decoration: underline; }
+main { padding-top: 1rem; padding-bottom: 1rem; }
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0 1.25rem;
+  margin: 0.35rem 0 0;
+}
+.stats div { border-top: 1px solid var(--line); padding: 0.45rem 0 0.65rem; }
+.stats dt { font-size: 0.75rem; color: var(--muted); }
+.stats dd {
+  margin: 0.1rem 0 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+form.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.9rem;
+  align-items: end;
+  margin: 0.4rem 0 0.9rem;
+}
+form.filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+input, select, button {
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 0.25rem 0.4rem;
+}
+button { cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.4rem 0.75rem 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+}
+th { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td { word-break: break-word; }
+tr[data-href] { cursor: pointer; }
+tr.is-active { background: #f4f4f0; }
+th[aria-sort="ascending"] a::after { content: " \25B2"; }
+th[aria-sort="descending"] a::after { content: " \25BC"; }
+pre.sig, pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: 0.82rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: #f7f7f4;
+  padding: 0.6rem 0.7rem;
+  margin: 0.4rem 0;
+}
+dl { display: grid; grid-template-columns: 10rem 1fr; gap: 0.25rem 0.8rem; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+.pager { display: flex; gap: 1rem; align-items: baseline; }
+.pill {
+  display: inline-block;
+  margin: 0 0.35rem 0.35rem 0;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--line);
+  font-size: 0.82rem;
+}
+svg.bar { vertical-align: middle; margin-right: 0.4rem; }
+rect.fill { fill: #444; }
+rect.fill.test { fill: #1d4e89; }
+rect.fill.designed { fill: #8a5a00; }
+rect.fill.infra { fill: #0f6e56; }
+rect.fill.unknown { fill: #9b2c2c; }
+rect.fill.no-log { fill: #5c5852; }
+rect.fill.pending { fill: #767676; }
+footer { padding-bottom: 2.5rem; }
+@media (max-width: 40rem) {
+  dl { grid-template-columns: 1fr; }
+  header, main, footer, nav { padding-left: 1rem; padding-right: 1rem; }
+}
+@media print {
+  nav, form, .pager, button { display: none; }
+  header, main, footer { max-width: none; }
+  a { color: inherit; text-decoration: none; }
+}
