@@ -1,0 +1,1 @@
+- `flaketriage dashboard -o`, `tests report -o` and `tests parse -o` print one line and exit 1 when the output file cannot be written, for example when part of the path is a file, the path is a directory, or the directory is not writable. They used to end in a Python traceback.

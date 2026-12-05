@@ -19,6 +19,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
+from .. import paths
 from ..testreport.errors import ReportError
 from ..testreport.flakes import build_report, select_history
 from ..testreport.ingest import LocalRequest, ingest_corpus, ingest_path
@@ -212,6 +213,10 @@ def _report(args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(f"tests report: {exc}", file=sys.stderr)
         return 2
+    except OSError as exc:
+        written = _output_paths(args.output) if args.output else default_paths()
+        print(f"tests report: {paths.write_error_message(exc, *written)}", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -261,6 +266,9 @@ def _parse(args: argparse.Namespace) -> int:
     except ReportError as exc:
         print(f"tests parse: {exc}", file=sys.stderr)
         return exc.exit_code
+    except OSError as exc:
+        print(f"tests parse: {paths.write_error_message(exc, Path(args.output))}", file=sys.stderr)
+        return 1
     return 0
 
 

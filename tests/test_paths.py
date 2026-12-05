@@ -42,3 +42,30 @@ def test_workspace_file_overrides_the_bundled_resource(workspace: Path) -> None:
     assert json.loads(paths.resource("causes.json").read_text(encoding="utf-8"))["causes"] == {
         "custom": "x"
     }
+
+
+def test_write_error_names_a_directory_in_the_way(tmp_path: Path) -> None:
+    exc = IsADirectoryError(21, "Is a directory")
+    assert paths.write_error_message(exc, tmp_path) == f"{tmp_path} is a directory"
+
+
+def test_write_error_names_a_file_used_as_a_directory(tmp_path: Path) -> None:
+    blocker = tmp_path / "blocker"
+    blocker.write_text("x", encoding="utf-8")
+    exc = FileExistsError(17, "File exists")
+    message = paths.write_error_message(exc, blocker / "deeper" / "out.html")
+    assert message == f"{blocker} is not a directory"
+
+
+def test_write_error_checks_every_destination(tmp_path: Path) -> None:
+    folder = tmp_path / "in-the-way.json"
+    folder.mkdir()
+    exc = IsADirectoryError(21, "Is a directory")
+    message = paths.write_error_message(exc, tmp_path / "ok.md", folder)
+    assert message == f"{folder} is a directory"
+
+
+def test_write_error_falls_back_to_the_system_reason(tmp_path: Path) -> None:
+    exc = PermissionError(13, "Permission denied")
+    message = paths.write_error_message(exc, tmp_path / "out.html")
+    assert message == f"cannot write {tmp_path / 'out.html'}: Permission denied"

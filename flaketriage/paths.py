@@ -62,3 +62,21 @@ def resource(name: str) -> Path:
     if override.is_file():
         return override
     return Path(__file__).resolve().parent / "resources" / name
+
+
+def write_error_message(exc: OSError, *dests: Path) -> str:
+    """One line for an output file that could not be written.
+
+    ``dests`` are the files the command was writing. A path that is already
+    a directory, or one that sits under a plain file, gets a message that
+    names it. Anything else falls back to the operating system's reason.
+    """
+    for dest in dests:
+        if dest.is_dir():
+            return f"{dest} is a directory"
+        for parent in dest.parents:
+            if parent.is_file():
+                return f"{parent} is not a directory"
+    target = dests[0] if dests else exc.filename
+    reason = exc.strerror or str(exc)
+    return f"cannot write {target}: {reason}"
