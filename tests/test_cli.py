@@ -106,6 +106,95 @@ def test_check_without_a_name_exits_2(capsys: pytest.CaptureFixture[str]) -> Non
     assert capsys.readouterr().err
 
 
+def _two_known_flakes() -> None:
+    save_state(
+        {
+            "repo": "o/r",
+            "workflow": "ci.yml",
+            "runs": {"1": {"attempts": 2, "created": "2026-06-02"}},
+            "flakes": [
+                {
+                    "run_id": "1",
+                    "job_id": 10,
+                    "job": "job a",
+                    "date": "2026-06-02",
+                    "sig": "not ok |N| podman healthcheck",
+                },
+                {
+                    "run_id": "1",
+                    "job_id": 11,
+                    "job": "job b",
+                    "date": "2026-06-05",
+                    "sig": "not ok |N| podman kube play healthcheck should wait",
+                },
+            ],
+        }
+    )
+
+
+def test_check_limit_keeps_the_best_match(capsys: pytest.CaptureFixture[str]) -> None:
+    _two_known_flakes()
+    assert cli.main(["check", "podman", "healthcheck", "--limit", "1"]) == 0
+    out = capsys.readouterr().out
+    assert "not ok |N| podman healthcheck" in out
+    assert "kube play" not in out
+
+
+def test_check_without_a_limit_shows_every_match_up_to_five(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _two_known_flakes()
+    assert cli.main(["check", "podman", "healthcheck"]) == 0
+    out = capsys.readouterr().out
+    assert "kube play" in out
+
+
+@pytest.mark.parametrize("value", ["0", "-2", "many", "1.5"])
+def test_check_limit_must_be_a_positive_integer(
+    value: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["check", "podman", "--limit", value]) == 2
+    assert "--limit" in capsys.readouterr().err
+
+
+def test_check_json_prints_the_matches(capsys: pytest.CaptureFixture[str]) -> None:
+    _two_known_flakes()
+    assert cli.main(["check", "podman", "healthcheck", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["query"] == "podman healthcheck"
+    assert payload["runs"] == 1
+    assert [row["signature"] for row in payload["matches"]] == [
+        "not ok |N| podman healthcheck",
+        "not ok |N| podman kube play healthcheck should wait",
+    ]
+    assert payload["matches"][0] == {
+        "signature": "not ok |N| podman healthcheck",
+        "count": 1,
+        "first_seen": "2026-06-02",
+        "last_seen": "2026-06-02",
+        "jobs": ["job a"],
+        "partial": False,
+    }
+    assert payload["matches"][1]["partial"] is True
+
+
+def test_check_json_with_limit(capsys: pytest.CaptureFixture[str]) -> None:
+    _two_known_flakes()
+    assert cli.main(["check", "podman", "healthcheck", "--json", "--limit", "1"]) == 0
+    assert len(json.loads(capsys.readouterr().out)["matches"]) == 1
+
+
+def test_check_json_with_no_match_is_an_empty_list(capsys: pytest.CaptureFixture[str]) -> None:
+    _two_known_flakes()
+    assert cli.main(["check", "zzz", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["matches"] == []
+
+
+def test_check_json_without_a_corpus_still_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["check", "podman", "--json"]) == 1
+    assert "no corpus yet" in capsys.readouterr().out
+
+
 def test_retry_no_log_fetches_again(monkeypatch: pytest.MonkeyPatch) -> None:
     save_state(
         {
