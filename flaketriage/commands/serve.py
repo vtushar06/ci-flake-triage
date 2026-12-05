@@ -13,8 +13,8 @@ import sys
 from typing import Any
 
 from ..store import load_state
-from ..web.config import DEFAULT_HOST, DEFAULT_PORT, ConfigError, config_from_args, display_url
-from ..web.errors import StartupError
+from ..web.config import DEFAULT_HOST, DEFAULT_PORT, config_from_args, display_url
+from ..web.errors import ConfigError, StartupError
 from ..web.server import make_server, serve_until_signal
 
 _DESCRIPTION = """\

@@ -509,8 +509,9 @@ def _longrepr(value: object) -> str:
         return value.strip()
     if isinstance(value, dict):
         crash = value.get("reprcrash")
-        if isinstance(crash, dict) and isinstance(crash.get("message"), str):
-            return crash["message"].strip()
+        crash_message = crash.get("message") if isinstance(crash, dict) else None
+        if isinstance(crash_message, str):
+            return crash_message.strip()
         message = value.get("message")
         if isinstance(message, str):
             return message.strip()

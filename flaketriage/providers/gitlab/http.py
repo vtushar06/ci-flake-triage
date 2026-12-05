@@ -148,7 +148,7 @@ def next_page(headers: Mapping[str, str], current: str) -> str | None:
     """
     for target, rel in _LINK.findall(headers.get("link", "")):
         if rel.strip() == "next":
-            return urljoin(current, target.strip())
+            return urljoin(current, str(target).strip())
     raw = headers.get("x-next-page", "").strip()
     if raw == "":
         return None

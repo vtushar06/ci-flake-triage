@@ -9,8 +9,8 @@ scan does not record that pipeline as finished.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
-from typing import Any
+from collections.abc import Callable, Iterator
+from typing import Any, TypeVar
 
 from ..model import Job
 from ..window import parse_created
@@ -26,6 +26,8 @@ from .parse import (
     parse_project,
 )
 from .url import DEFAULT_BASE, parse_base_url, quote_project
+
+_T = TypeVar("_T")
 
 
 class GitLabClient:
@@ -153,7 +155,7 @@ def _numeric(kind: str, value: str) -> str:
     return value
 
 
-def _parse(path: str, parser: Any, payload: object) -> Any:
+def _parse(path: str, parser: Callable[..., _T], payload: object) -> _T:
     try:
         return parser(payload, where=path)
     except PayloadError as exc:

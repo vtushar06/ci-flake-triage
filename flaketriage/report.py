@@ -25,10 +25,10 @@ from typing import Any
 
 from . import match as matcher
 from .classify import classify
-from .corroborate import CORROBORATED, RERUN, oracle_of
+from .corroborate import oracle_of
 from .paths import reports_dir
 from .providers.links import job_url
-from .store import load_state
+from .store import CORROBORATED, RERUN, load_state
 from .types import Corpus, Flake
 
 BUCKETS = (
