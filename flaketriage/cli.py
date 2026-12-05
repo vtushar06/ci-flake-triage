@@ -19,6 +19,8 @@ from .commands import (
     export,
     forensics,
     lookup,
+    notify,
+    policy,
     quarantine,
     reports,
     serve,
@@ -69,6 +71,8 @@ def build_parser() -> argparse.ArgumentParser:
     reports.register(subparsers)
     export.register(subparsers)
     quarantine.register(subparsers)
+    policy.register(subparsers)
+    notify.register(subparsers)
     model_cmd.register(subparsers)
     forensics.register(subparsers)
     trend.register(subparsers)

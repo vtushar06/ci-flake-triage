@@ -42,6 +42,19 @@ calls its `register`.
 | `flaketriage/commands/export.py` | registers `export` | `tests/test_export.py` |
 | `flaketriage/quarantine.py` | quarantine TOML and audit | `tests/test_quarantine.py` |
 | `flaketriage/commands/quarantine.py` | registers `quarantine` and `quarantine check` | `tests/test_quarantine_cli.py` |
+| `flaketriage/globmatch.py` | path and text globs for rules and CODEOWNERS | `tests/test_globmatch.py` |
+| `flaketriage/owners.py` | CODEOWNERS parser | `tests/test_owners.py` |
+| `flaketriage/policy.py` | quarantine policy load and evaluation | `tests/test_policy.py` |
+| `flaketriage/commands/policy.py` | registers `policy check` and `policy explain` | `tests/test_notify.py` |
+| `flaketriage/notify/__init__.py` | notify public entry points | `tests/test_notify.py` |
+| `flaketriage/notify/template.py` | notification templates | `tests/test_notify_template.py` |
+| `flaketriage/notify/events.py` | event records for a sink | `tests/test_notify.py` |
+| `flaketriage/notify/state.py` | dedup memory and the digest queue | `tests/test_notify.py` |
+| `flaketriage/notify/send.py` | webhook POST | `tests/test_notify.py` |
+| `flaketriage/notify/sinks.py` | Slack, Teams, webhook, GitHub, and email payloads | `tests/test_notify.py` |
+| `flaketriage/notify/config.py` | notify TOML | `tests/test_notify.py` |
+| `flaketriage/notify/deliver.py` | dry-run and send | `tests/test_notify.py` |
+| `flaketriage/commands/notify.py` | registers `notify` | `tests/test_notify.py` |
 | `flaketriage/dashboard.py` | HTML model and template fill | `tests/test_dashboard.py` |
 | `flaketriage/commands/dashboard.py` | registers `dashboard` | `tests/test_dashboard.py` |
 | `flaketriage/model.py` | chat client and verdict checks | `tests/test_model.py` |
@@ -94,6 +107,10 @@ directory. The corpus file is `data/corpus.json`.
    `propose` writes `reports/proposed-comments.md` and stops.
 6. `trend`, `export`, `dashboard`, and `check` only read the corpus.
    `quarantine` reads it and writes the TOML path the user named.
+   `policy` reads the corpus and a rule file and prints. `notify` reads
+   both and, unless `--send` is passed, only prints. `--send` writes
+   `data/notify-state.json`, `data/notify-pending.json`, and the file
+   sinks.
    `analyze` reads evidence (the context block, or logs via
    `attemptdiff.attempt_evidence`) and stores a `model` object on the
    flake. `eval` reads `data/labels.json` and does not write the corpus.
@@ -237,12 +254,18 @@ flaketriage propose -h
 flaketriage export -h
 flaketriage quarantine -h
 flaketriage quarantine check -h
+flaketriage policy -h
+flaketriage policy check -h
+flaketriage policy explain -h
+flaketriage notify -h
 flaketriage analyze -h
 flaketriage eval -h
 flaketriage journal -h
 flaketriage diff -h
 flaketriage trend -h
 flaketriage dashboard -h
+flaketriage store -h
+flaketriage serve -h
 ```
 
 `flaketriage quarantine check -h` is the nested subcommand. The top-level

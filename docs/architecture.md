@@ -4,18 +4,19 @@ The modules and commands as they are in the tree. Field-level notes that
 already have their own page stay there: `docs/profiles.md`,
 `docs/gitlab.md`, `docs/store.md`, `docs/serve.md`,
 `docs/trends.md`, `docs/export.md`, `docs/quarantine.md`,
-`docs/dashboard.md`, `docs/action.md`, `docs/evaluation.md`,
-`docs/tuning.md`, `docs/deploy.md`.
+`docs/policy.md`, `docs/notify.md`, `docs/dashboard.md`,
+`docs/action.md`, `docs/evaluation.md`, `docs/tuning.md`, `docs/deploy.md`.
 
 ## short summary
 
-A read-only pipeline. It turns CI retry history into a corpus of confirmed
+A pipeline that turns CI retry history into a corpus of confirmed
 flakes, classifies signatures from a profile, and writes reports a person
 can read. GitHub Actions is the default provider and talks to GitHub
 through the `gh` CLI. GitLab CI is the other provider: a retried job that
 later passed, on the same pipeline, is the same confirmed flake. The
 package has no function that creates or updates an issue, a comment, a
-workflow, or a pipeline.
+workflow, or a pipeline. `notify --send` can POST a rendered payload to an
+incoming-webhook URL the operator named. The default is a dry run.
 
 ## objective
 
@@ -433,6 +434,21 @@ seen date is more than `quiet_days` before the newest extracted signature.
 The command prints a report and returns 1 when any row is stale.
 `docs/quarantine.md` is the file format.
 
+`flaketriage/policy.py` loads a rule file and decides, per job and
+signature, whether to quarantine, release, ignore, or only notify.
+`flaketriage/commands/policy.py` registers `policy check` and
+`policy explain`. `quarantine --policy` builds the TOML list from the
+decisions whose action is quarantine. `quarantine check --policy` marks a
+row RELEASE or IGNORE when the policy says it should leave the list.
+Expiry and quiet are unchanged. `docs/policy.md` is the rule file.
+
+`flaketriage/notify/` renders those decisions. Webhook payloads are built
+for a dry run and POSTed only when `notify --send` is passed. The GitHub
+sink writes markdown. The email sink writes an `.eml` file. Dedup state
+and a pending digest live under the workspace as
+`data/notify-state.json` and `data/notify-pending.json`.
+`docs/notify.md` is the config.
+
 ## dashboard
 
 `flaketriage/dashboard.py` builds a `DashboardModel` from the local
@@ -551,6 +567,8 @@ repository against podman is `.github/workflows/triage.yml`, described in
 - `propose` — draft issue comments, skip designed failures, never post
 - `export` — write known flakes as JUnit, CSV, SARIF, or JSON
 - `quarantine` — suggest an expiring quarantine list, or audit one
+- `policy` — evaluate quarantine rules from a TOML file
+- `notify` — render flake notifications; dry-run unless --send
 - `analyze` — ask the model about pre-extracted evidence
 - `eval` — measure the model against hand labels
 - `journal` — fetch the earliest journal artifact; an expired one is not saved
@@ -576,7 +594,8 @@ list above. `flaketriage check` is the lookup command.
 
 Registration order in `flaketriage/cli.py` is `commands/acquire.py`,
 `commands/lookup.py`, `commands/reports.py`, `commands/export.py`,
-`commands/quarantine.py`, `commands/model.py`, `commands/forensics.py`,
+`commands/quarantine.py`, `commands/policy.py`, `commands/notify.py`,
+`commands/model.py`, `commands/forensics.py`,
 `commands/trend.py`, `commands/dashboard.py`, `commands/store.py`,
 `commands/serve.py`.
 `flaketriage/commands/__init__.py` does not register commands.
@@ -596,6 +615,10 @@ flaketriage propose -h
 flaketriage export -h
 flaketriage quarantine -h
 flaketriage quarantine check -h
+flaketriage policy -h
+flaketriage policy check -h
+flaketriage policy explain -h
+flaketriage notify -h
 flaketriage analyze -h
 flaketriage eval -h
 flaketriage journal -h
@@ -616,8 +639,9 @@ types, the GitLab provider, the schema-2 corpus and its atomic write, the
 sqlite backend, the local browser, workspace resolution,
 profiles, signatures, classify, scan, extract, corroborate, journal, the
 attempt diff, match, check, the report model and its markdown, JSON, and
-weekly renderers, propose, trend, export, quarantine, the dashboard, the
-model client, analyze, eval, and the composite action.
+weekly renderers, propose, trend, export, quarantine, the policy engine,
+notify, the dashboard, the model client, analyze, eval, and the composite
+action.
 
 `classify_all` is a library function. There is no `classify` command and
 no `match` command. Issue text is fetched by `report`, `propose`, and

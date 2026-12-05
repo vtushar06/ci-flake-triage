@@ -20,8 +20,19 @@ one in `pyproject.toml`.
 
 GitHub access goes through `gh` and is read-only. Nothing in this package
 creates or edits an issue, a comment, or a pull request. `propose` writes
-`reports/proposed-comments.md` and stops. A code path that posts is a
+`reports/proposed-comments.md` and stops. `notify` renders the same kind of
+draft and writes it to a file. A code path that posts to GitHub is a
 vulnerability.
+
+`notify --send` is the one network write. It POSTs a JSON payload to an
+incoming-webhook URL taken from the environment (`FLAKETRIAGE_WEBHOOK_URL`,
+`FLAKETRIAGE_TEAMS_WEBHOOK`, or the variable named in the notify config).
+The default command is a dry run and does not open a connection. Redirects
+are not followed, and proxy variables are ignored, so the payload is not
+sent to a second host. A send to a host other than the configured webhook,
+or a webhook URL printed into a report or an error, is a vulnerability.
+The GitHub sink and the email sink never use this path: email is an `.eml`
+file, and the GitHub sink is markdown on disk.
 
 Also report:
 

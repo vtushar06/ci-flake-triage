@@ -1,0 +1,52 @@
+# Example notification config. The default command is a dry run.
+# `flaketriage notify --send` is what POSTs a webhook. The GitHub sink
+# writes markdown and the email sink writes an .eml file; neither posts
+# to GitHub or speaks SMTP. Put webhook URLs in the environment.
+version = 1
+policy = "policy.toml"
+
+[select]
+actions = ["quarantine", "release", "notify"]
+min_severity = "low"
+
+[dedup]
+window = "24h"
+state = "data/notify-state.json"
+renotify_on_change = false
+
+[digest]
+mode = "digest"
+group_by = "owner"
+max_items = 20
+batch_window = "6h"
+pending = "data/notify-pending.json"
+
+[[sinks]]
+name = "oncall"
+type = "slack"
+url_env = "FLAKETRIAGE_SLACK_WEBHOOK"
+min_severity = "high"
+
+[[sinks]]
+name = "triage"
+type = "teams"
+url_env = "FLAKETRIAGE_TEAMS_WEBHOOK"
+format = "adaptive"
+
+[[sinks]]
+name = "bus"
+type = "webhook"
+url_env = "FLAKETRIAGE_WEBHOOK_URL"
+
+[[sinks]]
+name = "drafts"
+type = "github"
+output = "reports/notify-comments.md"
+
+[[sinks]]
+name = "mail"
+type = "email"
+from = "flaketriage@example.com"
+to = ["triage@example.com"]
+output_dir = "reports/notify-mail"
+subject = "[{{ event.severity }}] {{ event.action }}: {{ event.signature }}"
