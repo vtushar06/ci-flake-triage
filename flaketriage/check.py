@@ -82,7 +82,10 @@ def check(query: str, limit: int = 5, log: Callable[..., None] = print) -> int:
         dates = sorted(entry["dates"])
         log("")
         log(f"  {sig}")
-        log(f"  seen {entry['n']}x across {total} runs, {dates[0]} to {dates[-1]}")
+        # a record can lack a date (a hand-edited or older corpus); the count is
+        # still worth printing, the range just has nothing to say
+        span = f", {dates[0]} to {dates[-1]}" if dates else ""
+        log(f"  seen {entry['n']}x across {total} runs{span}")
         log(f"  jobs: {', '.join(sorted(entry['jobs'])[:4])}")
         if entry["score"] < 0.9:
             log("  (partial name match - confirm this is the same test)")
