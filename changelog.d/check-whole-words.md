@@ -1,0 +1,2 @@
+- `flaketriage check` no longer fails with a traceback when a known flake in the corpus has no date. It prints the count and leaves the date range out.
+- `flaketriage check` matches the name you paste on whole words. A fragment such as `a`, `pod` or `heal` no longer reports a known flake just because those letters appear inside one.
