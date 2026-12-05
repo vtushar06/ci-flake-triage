@@ -71,7 +71,7 @@ flaketriage propose              # draft issue comments - never posts
 flaketriage journal <job-id>     # fetch the job's systemd journal artifact
 flaketriage diff <job-id>        # lines only in the failing attempt
 flaketriage analyze              # model verdicts - optional, local by default
-flaketriage check "<test name>"  # is this a known flake?
+flaketriage check "<test name>"  # is this a known flake? --limit N, --json
 flaketriage eval                 # measure the model against hand labels
 ```
 

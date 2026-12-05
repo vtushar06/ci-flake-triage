@@ -300,12 +300,21 @@ candidates.
 The positional words are joined into one query. With no flakes it prints
 `no corpus yet - run scan first` and returns 1. Otherwise it lowercases
 the query and each signature, applies the profile `query_strips`, and
-keeps letters and digits. An exact normalised match scores 1, a
-containment scores 0.9, and a word overlap scores up to 0.8. Rows below
-0.55 are dropped. The top 5 signatures are printed with the count, the
-date window, and up to four job names. A score below 0.9 is labelled a
-partial name match. No hit still returns 0, with a line that a missing
+keeps letters and digits. An exact normalised match scores 1, a query
+that appears as a run of whole words inside the signature scores 0.9
+(`pod` is not inside `podman`), and a word overlap scores up to 0.8. Rows
+below 0.55 are dropped. The top signatures are printed with the count, the
+date window (left out when no record has a date), and up to four job
+names. `--limit N` sets how many, default 5. A score below 0.9 is labelled
+a partial name match. No hit still returns 0, with a line that a missing
 record means this corpus has not seen the name.
+
+`--json` prints the same lookup as JSON instead of text:
+`{"query", "runs", "matches": [{"signature", "count", "first_seen",
+"last_seen", "jobs", "partial"}]}`. `first_seen` and `last_seen` are null
+when no record has a date, `jobs` lists every job, and `partial` is true
+for a score below 0.9. With no corpus it still prints the one text line
+and returns 1. `check.lookup()` returns that same data to Python callers.
 
 ## reports and propose
 

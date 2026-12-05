@@ -6,6 +6,7 @@ Paste the failing test name, get back whether this project has seen it flake,
 how often, when it last happened, and on which jobs.
 """
 
+import json
 import re
 from collections.abc import Callable
 from typing import Any
@@ -48,12 +49,19 @@ def _score(needle: str, hay: str) -> float:
     return len(needle_words & hay_words) / len(needle_words) * 0.8
 
 
-def check(query: str, limit: int = 5, log: Callable[..., None] = print) -> int:
+def lookup(query: str, limit: int = 5) -> dict[str, Any] | None:
+    """The known flakes that match ``query``, best first.
+
+    ``None`` means there is no corpus yet. Otherwise a dict with the query,
+    the number of runs in the corpus, and up to ``limit`` matches. A match
+    carries its signature, how often it was seen, the first and last date
+    (``None`` when no record has one), every job it was seen on, and whether
+    the name only partly matched.
+    """
     state = load_state()
     flakes = state.get("flakes") or []
     if not flakes:
-        log("no corpus yet - run scan first")
-        return 1
+        return None
 
     needle = _norm(query)
     seen: dict[str, dict[str, Any]] = {}
@@ -72,7 +80,39 @@ def check(query: str, limit: int = 5, log: Callable[..., None] = print) -> int:
         if flake.get("job"):
             entry["jobs"].add(flake["job"])
 
-    if not seen:
+    ranked = sorted(seen.items(), key=lambda kv: (-kv[1]["score"], -kv[1]["n"]))[:limit]
+    matches = []
+    for sig, entry in ranked:
+        dates = sorted(entry["dates"])
+        matches.append(
+            {
+                "signature": sig,
+                "count": entry["n"],
+                "first_seen": dates[0] if dates else None,
+                "last_seen": dates[-1] if dates else None,
+                "jobs": sorted(entry["jobs"]),
+                "partial": entry["score"] < 0.9,
+            }
+        )
+    return {"query": query, "runs": len(state.get("runs") or {}), "matches": matches}
+
+
+def check(
+    query: str,
+    limit: int = 5,
+    log: Callable[..., None] = print,
+    as_json: bool = False,
+) -> int:
+    found = lookup(query, limit)
+    if found is None:
+        log("no corpus yet - run scan first")
+        return 1
+
+    if as_json:
+        log(json.dumps(found, indent=2))
+        return 0
+
+    if not found["matches"]:
         log(f'no flake on record matching "{query}"')
         log("")
         log("that is not the same as 'not a flake'. it means this project has not")
@@ -80,19 +120,16 @@ def check(query: str, limit: int = 5, log: Callable[..., None] = print) -> int:
         log("as real until something says otherwise.")
         return 0
 
-    ranked = sorted(seen.items(), key=lambda kv: (-kv[1]["score"], -kv[1]["n"]))[:limit]
-    total = len(state.get("runs") or {})
-
-    for sig, entry in ranked:
-        dates = sorted(entry["dates"])
+    total = found["runs"]
+    for match in found["matches"]:
         log("")
-        log(f"  {sig}")
+        log(f"  {match['signature']}")
         # a record can lack a date (a hand-edited or older corpus); the count is
         # still worth printing, the range just has nothing to say
-        span = f", {dates[0]} to {dates[-1]}" if dates else ""
-        log(f"  seen {entry['n']}x across {total} runs{span}")
-        log(f"  jobs: {', '.join(sorted(entry['jobs'])[:4])}")
-        if entry["score"] < 0.9:
+        span = f", {match['first_seen']} to {match['last_seen']}" if match["first_seen"] else ""
+        log(f"  seen {match['count']}x across {total} runs{span}")
+        log(f"  jobs: {', '.join(match['jobs'][:4])}")
+        if match["partial"]:
             log("  (partial name match - confirm this is the same test)")
     log("")
     log("known flake means it failed and later passed on the same commit.")
