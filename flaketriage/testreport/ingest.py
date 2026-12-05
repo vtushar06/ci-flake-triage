@@ -643,8 +643,9 @@ def _corpus_created(state: Any, run_id: str) -> str | None:
     if not isinstance(runs, dict):
         return None
     record = runs.get(run_id)
-    if isinstance(record, dict) and isinstance(record.get("created"), str):
-        return record["created"]
+    created = record.get("created") if isinstance(record, dict) else None
+    if isinstance(created, str):
+        return created
     return None
 
 
