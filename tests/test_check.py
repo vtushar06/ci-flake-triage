@@ -1,7 +1,7 @@
 import unittest
 
 import pytest
-from flaketriage.check import _norm, _score, check
+from flaketriage.check import _norm, _score, check, lookup
 from flaketriage.store import save_state
 
 
@@ -143,3 +143,81 @@ def test_check_still_finds_a_pasted_bats_line(capsys: pytest.CaptureFixture[str]
     out = capsys.readouterr().out
     assert "seen 1x across 1 runs, 2026-06-02 to 2026-06-02" in out
     assert "partial name match" not in out
+
+
+def _save_two_signatures() -> None:
+    save_state(
+        {
+            "repo": "o/r",
+            "workflow": "ci.yml",
+            "runs": {"1": {"attempts": 2, "created": "2026-06-02"}, "2": {"attempts": 2}},
+            "flakes": [
+                {
+                    "run_id": "1",
+                    "job_id": 10,
+                    "job": "job b",
+                    "date": "2026-06-09",
+                    "sig": "not ok |N| podman healthcheck",
+                },
+                {
+                    "run_id": "1",
+                    "job_id": 11,
+                    "job": "job a",
+                    "date": "2026-06-02",
+                    "sig": "not ok |N| podman healthcheck",
+                },
+                {
+                    "run_id": "2",
+                    "job_id": 12,
+                    "job": "job c",
+                    "date": "2026-06-05",
+                    "sig": "not ok |N| podman kube play healthcheck should wait",
+                },
+            ],
+        }
+    )
+
+
+def test_lookup_is_none_without_a_corpus() -> None:
+    assert lookup("podman healthcheck") is None
+
+
+def test_lookup_returns_ranked_rows() -> None:
+    _save_two_signatures()
+    found = lookup("podman healthcheck")
+    assert found is not None
+    assert found["query"] == "podman healthcheck"
+    assert found["runs"] == 2
+    first, second = found["matches"]
+    assert first == {
+        "signature": "not ok |N| podman healthcheck",
+        "count": 2,
+        "first_seen": "2026-06-02",
+        "last_seen": "2026-06-09",
+        "jobs": ["job a", "job b"],
+        "partial": False,
+    }
+    assert second["signature"].endswith("should wait")
+    assert second["partial"] is True
+
+
+def test_lookup_limit_keeps_the_best_rows() -> None:
+    _save_two_signatures()
+    found = lookup("podman healthcheck", limit=1)
+    assert found is not None
+    assert [row["signature"] for row in found["matches"]] == ["not ok |N| podman healthcheck"]
+
+
+def test_lookup_dates_are_none_when_no_record_has_one() -> None:
+    save_state(
+        {
+            "repo": "o/r",
+            "workflow": "ci.yml",
+            "runs": {},
+            "flakes": [{"run_id": "1", "job_id": 1, "job": "j", "sig": "not ok |N| podman x"}],
+        }
+    )
+    found = lookup("podman x")
+    assert found is not None
+    assert found["matches"][0]["first_seen"] is None
+    assert found["matches"][0]["last_seen"] is None
