@@ -12,6 +12,7 @@ Corpus schema 2 (the JSON document) is a different number, stored in the
 
 from __future__ import annotations
 
+import contextlib
 import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -225,10 +226,8 @@ def _apply_one(conn: sqlite3.Connection, migration: Migration) -> None:
 
 
 def _rollback(conn: sqlite3.Connection) -> None:
-    try:
+    with contextlib.suppress(sqlite3.Error):
         conn.execute("ROLLBACK")
-    except sqlite3.Error:
-        pass
 
 
 def index_names(conn: sqlite3.Connection) -> frozenset[str]:
