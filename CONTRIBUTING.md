@@ -17,7 +17,13 @@ mypy
 pytest
 ```
 
-`ruff format` rewrites the files; the check above only reports drift.
+`ruff format` rewrites the files; the check above only reports drift. `make check` runs those four commands, the same way CI does. `make install` installs the dev extra, `make format` rewrites files, and `make wheel` builds the wheel the way the wheel job does.
+
+The image runs the same checks with the network off:
+
+```
+docker build -t flaketriage . && docker run --rm --network none flaketriage
+```
 
 Commits are `area: summary`, lowercase, one line if it fits. `gh: retry a dropped log fetch` is the shape. The summary says what changed.
 
