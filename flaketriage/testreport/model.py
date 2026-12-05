@@ -292,10 +292,7 @@ def java_identity(classname: str, name: str) -> tuple[str, str, str, str]:
     base, parameters = split_display_name(name)
     if not base:
         base = name.strip() or "(unnamed)"
-    if class_name:
-        key = f"java:{class_name}#{base}"
-    else:
-        key = f"java:{base}"
+    key = f"java:{class_name}#{base}" if class_name else f"java:{base}"
     if parameters:
         key += f"[{parameters}]"
     return class_name, base, parameters, key
@@ -331,10 +328,7 @@ def ctest_identity(classname: str, name: str) -> tuple[str, str, str]:
     """Return suite, name, key. CTest's classname is the project, often."""
     project = classname.strip()
     test_name = name.strip() or "(unnamed)"
-    if project:
-        key = f"ctest:{project}::{test_name}"
-    else:
-        key = f"ctest::{test_name}"
+    key = f"ctest:{project}::{test_name}" if project else f"ctest::{test_name}"
     return project, test_name, key
 
 
