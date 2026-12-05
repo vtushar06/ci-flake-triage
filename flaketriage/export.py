@@ -420,10 +420,7 @@ def _when(row: SignatureExport) -> str:
 
 
 def _seen(row: SignatureExport) -> str:
-    if row.bucket == _DESIGNED:
-        head = "Designed failure, not a flake"
-    else:
-        head = "Confirmed flake"
+    head = "Designed failure, not a flake" if row.bucket == _DESIGNED else "Confirmed flake"
     return f"{head}, seen {_times(row.count)} {_when(row)}"
 
 
