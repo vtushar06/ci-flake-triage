@@ -111,6 +111,28 @@ def test_round_trip_preserves_extras_models_and_canonical_bytes(tmp_path: Path) 
     assert corpus_text(store.load()) == corpus_text(loaded)
 
 
+def test_gitlab_fields_round_trip_through_sqlite(tmp_path: Path) -> None:
+    state = _state()
+    state["provider"] = "gitlab"
+    state["endpoint"] = "https://gitlab.example.com"
+    state["source"] = "push"
+    state["ref"] = "main"
+    runs = state["runs"]
+    assert isinstance(runs, dict)
+    runs["1"]["updated"] = "2026-08-01T04:00:00.000Z"
+    flakes = state["flakes"]
+    assert isinstance(flakes, list)
+    flakes[0]["web_url"] = "https://gitlab.example.com/o/r/-/jobs/5"
+    store = SqliteStore(tmp_path / "corpus.sqlite")
+    store.save(state)  # type: ignore[arg-type]
+    loaded = store.load()
+    assert corpus_text(loaded) == corpus_text(state)  # type: ignore[arg-type]
+    assert loaded["provider"] == "gitlab"
+    assert loaded["endpoint"] == "https://gitlab.example.com"
+    assert loaded["runs"]["1"]["updated"] == "2026-08-01T04:00:00.000Z"
+    assert loaded["flakes"][0]["web_url"].endswith("/-/jobs/5")
+
+
 def test_duplicate_jobs_collapse_before_they_are_stored(tmp_path: Path) -> None:
     store = SqliteStore(tmp_path / "corpus.sqlite")
     store.save(

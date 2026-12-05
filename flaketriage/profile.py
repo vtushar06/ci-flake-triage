@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from . import paths
+from .providers.gitlab.url import GitLabURLError, parse_base_url
 
 # Fixed taxonomy. A profile picks among these; it does not invent buckets.
 # no-log and the two unknown reasons are decided in classify(), because they
@@ -62,6 +63,25 @@ class Rule:
     bucket: str
     pattern: re.Pattern[str]
     why: str
+
+
+@dataclass(frozen=True)
+class WorkspaceConfig:
+    """``flaketriage.toml``. Absent fields are None, including when the file is missing.
+
+    ``profile`` is required when the file exists. The GitLab keys are
+    optional and only legal together with ``provider = "gitlab"``.
+    """
+
+    profile: str | None
+    provider: str | None
+    gitlab_url: str | None
+    gitlab_source: str | None
+    gitlab_ref: str | None
+
+
+_CONFIG_KEYS = frozenset({"profile", "provider", "gitlab_url", "gitlab_source", "gitlab_ref"})
+_PROVIDERS = frozenset({"github", "gitlab"})
 
 
 @dataclass(frozen=True)
@@ -136,21 +156,92 @@ def _selector_path() -> Path:
     return Path(paths.data_dir()) / CONFIG_NAME
 
 
+def workspace_config() -> WorkspaceConfig:
+    """The workspace file, or an empty config when it does not exist."""
+    path = _selector_path()
+    if not path.is_file():
+        return WorkspaceConfig(None, None, None, None, None)
+    return _config_from(path, _loads(path, _read(path)))
+
+
 def _selected_name(path: Path, raw: bytes, exists: bool) -> str:
     # Absent file means podman. A file that is present but empty, or that
     # only has comments, is a mistake and should say so.
     if not exists:
         return DEFAULT_PROFILE
-    data = _loads(path, raw)
-    _check_keys(path, data, frozenset({"profile"}), "")
-    if "profile" not in data:
-        _fail(path, "missing key 'profile'")
-    name = _string(path, "profile", data["profile"])
+    name = _config_from(path, _loads(path, raw)).profile or ""
     if not name.strip():
         _fail(path, "key 'profile' is empty")
     if not _NAME.fullmatch(name):
         _fail(path, f"key 'profile' is {name!r}; use a name like 'podman' or 'generic'")
     return name
+
+
+def _config_from(path: Path, data: Mapping[str, Any]) -> WorkspaceConfig:
+    _check_keys(path, data, _CONFIG_KEYS, "")
+    if "profile" not in data:
+        _fail(path, "missing key 'profile'")
+    profile = _string(path, "profile", data["profile"])
+    provider = _optional_provider(path, data)
+    gitlab_url = _optional_gitlab_url(path, data)
+    gitlab_source = _optional_gitlab_text(path, data, "gitlab_source")
+    gitlab_ref = _optional_gitlab_text(path, data, "gitlab_ref")
+    gitlab_keys = [
+        key
+        for key, value in (
+            ("gitlab_url", gitlab_url),
+            ("gitlab_source", gitlab_source),
+            ("gitlab_ref", gitlab_ref),
+        )
+        if value is not None
+    ]
+    if gitlab_keys and provider != "gitlab":
+        joined = ", ".join(gitlab_keys)
+        _fail(path, f'{joined} requires provider = "gitlab"')
+    return WorkspaceConfig(
+        profile=profile,
+        provider=provider,
+        gitlab_url=gitlab_url,
+        gitlab_source=gitlab_source,
+        gitlab_ref=gitlab_ref,
+    )
+
+
+def _optional_provider(path: Path, data: Mapping[str, Any]) -> str | None:
+    if "provider" not in data:
+        return None
+    name = _string(path, "provider", data["provider"])
+    if name not in _PROVIDERS:
+        _fail(path, f"key 'provider' is {name!r}; use 'github' or 'gitlab'")
+    return name
+
+
+def _optional_gitlab_url(path: Path, data: Mapping[str, Any]) -> str | None:
+    if "gitlab_url" not in data:
+        return None
+    raw = _string(path, "gitlab_url", data["gitlab_url"])
+    if raw.strip() == "":
+        _fail(path, "key 'gitlab_url' is empty")
+    try:
+        return parse_base_url(raw).browser_base
+    except GitLabURLError as exc:
+        _fail(path, f"key 'gitlab_url' {exc}")
+
+
+def _optional_gitlab_text(path: Path, data: Mapping[str, Any], key: str) -> str | None:
+    if key not in data:
+        return None
+    raw = _string(path, key, data[key])
+    if raw.strip() == "":
+        _fail(path, f"key {key!r} is empty")
+    from .providers.gitlab.provider import check_ref, check_source
+
+    check = check_source if key == "gitlab_source" else check_ref
+    try:
+        return check(raw)
+    except SystemExit as exc:
+        message = exc.code if isinstance(exc.code, str) else str(exc)
+        _fail(path, f"key {key!r} {message}")
 
 
 def _resolve(name: str, selector: Path) -> Path:

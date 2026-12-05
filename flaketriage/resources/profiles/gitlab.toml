@@ -1,0 +1,79 @@
+# gitlab — generic test markers, plus runner failures that are not the test.
+#
+# Use this with provider = "gitlab". The markers are the generic profile's:
+# pytest, go test, jest, and make. A GitLab system failure is an
+# infrastructure line, and only when none of those markers matched, so a
+# real test failure is not replaced by the runner's "Job failed" trailer.
+
+issue_label = "flakes"
+
+stopwords = [
+  "test",
+  "tests",
+  "the",
+  "and",
+  "with",
+  "for",
+  "not",
+  "failed",
+  "failure",
+  "error",
+]
+
+markers = [
+  'FAILED \S+::.*',
+  '--- FAIL: .*',
+  '● .+',
+  'FAIL \S.*',
+  'make: \*\*\* \[[^\]]*\] Error [0-9]+',
+]
+
+infra_lines = [
+  'ERROR: Job failed \(system failure\):.*',
+  'ERROR: Preparation failed:.*',
+  'ERROR: Job failed: failed to pull image.*',
+]
+
+[[masks]]
+pattern = '\(\d+(?:\.\d+)?s\)'
+replace = '(<DUR>)'
+
+[[rules]]
+bucket = "test"
+pattern = '^FAILED \S+::'
+why = "pytest reported a test failure"
+
+[[rules]]
+bucket = "test"
+pattern = '^--- FAIL: '
+why = "go test reported a test failure"
+
+[[rules]]
+bucket = "test"
+pattern = '^● '
+why = "jest reported a test failure"
+
+[[rules]]
+bucket = "test"
+pattern = '^FAIL \S'
+why = "jest reported a failing suite"
+
+[[rules]]
+bucket = "test"
+pattern = 'make: \*\*\* \[TARGET\] Error'
+why = "make reported a failing target"
+
+[[rules]]
+bucket = "infra"
+pattern = '^ERROR: Job failed \(system failure\):'
+why = "the GitLab runner failed before the job finished"
+
+[[rules]]
+bucket = "infra"
+pattern = '^ERROR: Preparation failed:'
+why = "the GitLab runner could not prepare the job"
+
+[[rules]]
+bucket = "infra"
+pattern = '^ERROR: Job failed: failed to pull image'
+why = "the GitLab runner could not pull the job image"

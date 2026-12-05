@@ -45,9 +45,20 @@ _FLAKE_KEYS = (
     "bucket",
     "why",
     "model",
+    "web_url",
 )
-_RUN_KEYS = ("attempts", "created", "corr")
-_STATE_KEYS = ("schema", "repo", "workflow", "runs", "flakes")
+_RUN_KEYS = ("attempts", "created", "corr", "updated")
+_STATE_KEYS = (
+    "schema",
+    "repo",
+    "workflow",
+    "provider",
+    "endpoint",
+    "source",
+    "ref",
+    "runs",
+    "flakes",
+)
 
 
 def empty_state() -> Corpus:

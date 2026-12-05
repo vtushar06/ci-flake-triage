@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "flaketriage"
 version = "0.2.0"
-description = "Find confirmed flakes in a GitHub Actions workflow from rerun history"
+description = "Find confirmed flakes in GitHub Actions or GitLab CI from retry history"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"

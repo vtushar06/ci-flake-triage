@@ -58,6 +58,38 @@ def normalise(text: str) -> str:
     return text.strip()
 
 
+# GitLab Runner frames a trace with ANSI clears, CR-rewritten section
+# markers, and an optional RFC3339 stamp plus a two-digit stream id.
+# Those bytes sit on the failure line and would stop a framework marker
+# from matching. GitHub's log prefix is a different shape and is left
+# for the diff to strip, so a GitHub signature does not move.
+_ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
+_RUNNER_STAMP = re.compile(
+    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z [0-9A-Fa-f]{2}[EO][+ ]"
+)
+_SECTION = re.compile(r"^section_(?:start|end):\d+:\S+\s*")
+
+
+def prepare_log(text: str, provider: str = "github") -> str:
+    """The log ``find_failure`` should see.
+
+    GitHub logs are returned unchanged. GitLab traces lose the runner's
+    framing first, so a pytest or go line wrapped in a section marker is
+    still the line the marker was written to find.
+    """
+    if provider != "gitlab" or text == "":
+        return text
+    cleaned = _ANSI.sub("", text).replace("\r\n", "\n").replace("\r", "\n")
+    kept: list[str] = []
+    for line in cleaned.split("\n"):
+        line = _RUNNER_STAMP.sub("", line)
+        line = _SECTION.sub("", line)
+        if line.strip() == "":
+            continue
+        kept.append(line)
+    return "\n".join(kept)
+
+
 def find_failure(text: str) -> str:
     """The first framework or infrastructure line in a log, or ``""``."""
     prof = active()

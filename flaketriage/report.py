@@ -27,6 +27,7 @@ from . import match as matcher
 from .classify import classify
 from .corroborate import CORROBORATED, RERUN, oracle_of
 from .paths import reports_dir
+from .providers.links import job_url
 from .store import load_state
 from .types import Corpus, Flake
 
@@ -98,8 +99,18 @@ def _families(sigs: list[str], ratio: float = 0.90) -> list[list[str]]:
     return out
 
 
-def _link(repo: str, flake: Flake) -> str:
-    return f"https://github.com/{repo}/actions/runs/{flake['run_id']}/job/{flake['job_id']}"
+def _link(state: Corpus, flake: Flake) -> str:
+    provider = state.get("provider")
+    endpoint = state.get("endpoint")
+    remembered = flake.get("web_url")
+    return job_url(
+        state.get("repo") or "",
+        flake["run_id"],
+        flake["job_id"],
+        provider=provider if isinstance(provider, str) else "github",
+        endpoint=endpoint if isinstance(endpoint, str) else None,
+        web_url=remembered if isinstance(remembered, str) else None,
+    )
 
 
 def _job_name(job: str) -> str:
@@ -183,9 +194,11 @@ class Report:
     corroborated: int
     warning: str | None
     buckets: tuple[Bucket, ...]
+    provider: str = "github"
+    endpoint: str = ""
 
 
-def _occurrence(repo: str, flake: Flake) -> Occurrence:
+def _occurrence(state: Corpus, flake: Flake) -> Occurrence:
     # job_id is opaque: an int in corpora written before the v2 migration
     # and a string after it. Never inspect it, only carry it through.
     return Occurrence(
@@ -194,7 +207,7 @@ def _occurrence(repo: str, flake: Flake) -> Occurrence:
         job=flake["job"],
         date=flake["date"],
         oracle=oracle_of(flake),
-        url=_link(repo, flake),
+        url=_link(state, flake),
     )
 
 
@@ -263,7 +276,7 @@ def build_report(
         jobs = tuple(sorted({_job_name(member["job"]) for member in members} - {""}))
         occurrences = tuple(
             sorted(
-                (_occurrence(repo, member) for member in members),
+                (_occurrence(state, member) for member in members),
                 key=lambda item: (item.date, item.run_id, item.job_id),
                 reverse=True,
             )
@@ -315,6 +328,8 @@ def build_report(
         corroborated=corroborated,
         warning=_quality_warning(no_log, len(flakes)),
         buckets=tuple(buckets),
+        provider=_provider_name(state),
+        endpoint=_endpoint_text(state),
     )
 
 
@@ -331,8 +346,25 @@ def _issue_cell(issue: IssueRef | None) -> str:
     return f"#{issue.number}{flag}"
 
 
+def _provider_name(state: Corpus) -> str:
+    value = state.get("provider")
+    if value in ("github", "gitlab"):
+        return str(value)
+    return "github"
+
+
+def _endpoint_text(state: Corpus) -> str:
+    value = state.get("endpoint")
+    if isinstance(value, str):
+        return value
+    return ""
+
+
 def render_markdown(report: Report) -> str:
     lines = [f"# known flakes - {report.repo}", ""]
+    if report.provider == "gitlab" and report.endpoint:
+        lines.append(f"Read from GitLab at {report.endpoint}.")
+        lines.append("")
     lines.append(
         f"Generated {report.today.isoformat()}. "
         f"{report.run_count} completed runs ({report.run_from} to {report.run_to}), "

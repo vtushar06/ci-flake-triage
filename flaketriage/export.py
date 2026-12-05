@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from .classify import classify
+from .providers.links import job_url
 
 FORMATS: tuple[str, ...] = ("junit", "csv", "sarif", "json")
 
@@ -178,6 +179,8 @@ def build_report(state: Mapping[str, Any], since: str | None = None) -> Report:
 
     repo = _optional_str(state, "repo")
     workflow = _optional_str(state, "workflow")
+    provider = _optional_str(state, "provider") or "github"
+    endpoint = _optional_str(state, "endpoint")
     grouped: dict[str, list[tuple[Occurrence, str]]] = {}
     omitted = 0
     for flake in flakes:
@@ -190,7 +193,12 @@ def build_report(state: Mapping[str, Any], since: str | None = None) -> Report:
         if signature is None:
             omitted += 1
             continue
-        grouped.setdefault(signature, []).append((_occurrence(flake, repo, day), _raw_of(flake)))
+        grouped.setdefault(signature, []).append(
+            (
+                _occurrence(flake, repo, day, provider=provider, endpoint=endpoint),
+                _raw_of(flake),
+            )
+        )
 
     rows: list[SignatureExport] = []
     for signature, drafts in grouped.items():
@@ -331,17 +339,32 @@ def _required_text(flake: Mapping[str, Any], key: str) -> str:
     return str(value)
 
 
-def _occurrence(flake: Mapping[str, Any], repo: str | None, day: str) -> Occurrence:
+def _occurrence(
+    flake: Mapping[str, Any],
+    repo: str | None,
+    day: str,
+    *,
+    provider: str = "github",
+    endpoint: str | None = None,
+) -> Occurrence:
     run_id = _required_text(flake, "run_id")
     job_id = _required_text(flake, "job_id")
     job = _required_text(flake, "job")
+    remembered = flake.get("web_url")
     return Occurrence(
         date=day,
         run_id=run_id,
         job_id=job_id,
         job=job,
         oracle=_oracle(flake),
-        url=_job_url(repo, run_id, job_id),
+        url=_job_url(
+            repo,
+            run_id,
+            job_id,
+            provider=provider,
+            endpoint=endpoint,
+            web_url=remembered if isinstance(remembered, str) else None,
+        ),
     )
 
 
@@ -352,10 +375,27 @@ def _oracle(flake: Mapping[str, Any]) -> str:
     return str(value)
 
 
-def _job_url(repo: str | None, run_id: str, job_id: str) -> str:
-    if not repo:
-        return ""
-    return f"https://github.com/{repo}/actions/runs/{run_id}/job/{job_id}"
+def _job_url(
+    repo: str | None,
+    run_id: str,
+    job_id: str,
+    *,
+    provider: str = "github",
+    endpoint: str | None = None,
+    web_url: str | None = None,
+) -> str:
+    if provider != "gitlab":
+        if not repo:
+            return ""
+        return f"https://github.com/{repo}/actions/runs/{run_id}/job/{job_id}"
+    return job_url(
+        repo or "",
+        run_id,
+        job_id,
+        provider="gitlab",
+        endpoint=endpoint,
+        web_url=web_url,
+    )
 
 
 def _occurrence_key(item: Occurrence) -> tuple[str, str, str, str]:

@@ -18,9 +18,11 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 from . import paths
 from .classify import classify
+from .providers.links import gitlab_job_url, gitlab_origin
 
 # The classify buckets, in the order the markdown report uses. A flake
 # that has not been through extract has no "sig" key at all; that is
@@ -106,6 +108,8 @@ class DashboardModel:
     daily: tuple[tuple[str, int], ...]
     rows: tuple[SignatureRow, ...]
     caption: str
+    provider: str = "github"
+    endpoint: str = ""
 
 
 def utc_today() -> dt.date:
@@ -139,6 +143,8 @@ def build_model(state: Mapping[str, Any], *, today: dt.date | None = None) -> Da
     bucket_flakes: dict[str, int] = defaultdict(int)
     bucket_sigs: dict[str, set[str]] = defaultdict(set)
     repo = _as_str(state.get("repo"))
+    provider = _as_str(state.get("provider")) or "github"
+    endpoint = _as_str(state.get("endpoint"))
 
     for flake in flakes:
         bucket = _bucket_of(flake)
@@ -164,7 +170,15 @@ def build_model(state: Mapping[str, Any], *, today: dt.date | None = None) -> Da
     total = len(flakes)
     buckets = _bucket_stats(bucket_flakes, bucket_sigs, total)
     daily = _daily(run_dates, flakes)
-    rows = tuple(sorted((_row(repo, sig, group) for sig, group in by_sig.items()), key=_row_sort))
+    rows = tuple(
+        sorted(
+            (
+                _row(repo, sig, group, provider=provider, endpoint=endpoint)
+                for sig, group in by_sig.items()
+            ),
+            key=_row_sort,
+        )
+    )
     caption = _caption(daily, undated)
     window_start = daily[0][0] if daily else ""
     window_end = daily[-1][0] if daily else ""
@@ -204,6 +218,8 @@ def build_model(state: Mapping[str, Any], *, today: dt.date | None = None) -> Da
         daily=daily,
         rows=rows,
         caption=caption,
+        provider=provider,
+        endpoint=endpoint,
     )
 
 
@@ -349,7 +365,14 @@ def _daterange(start: str, end: str) -> list[str]:
     return days
 
 
-def _row(repo: str, sig: str, group: Sequence[Mapping[str, Any]]) -> SignatureRow:
+def _row(
+    repo: str,
+    sig: str,
+    group: Sequence[Mapping[str, Any]],
+    *,
+    provider: str = "github",
+    endpoint: str = "",
+) -> SignatureRow:
     bucket = _bucket_of(group[0])
     dates = sorted(when for flake in group if (when := _iso(flake.get("date"))))
     jobs = tuple(sorted({name for flake in group if (name := _job_name(flake))}))
@@ -365,7 +388,7 @@ def _row(repo: str, sig: str, group: Sequence[Mapping[str, Any]]) -> SignatureRo
         first=dates[0] if dates else "",
         last=dates[-1] if dates else "",
         jobs=jobs,
-        example_url=_github_job_url(repo, example),
+        example_url=_example_url(repo, example, provider=provider, endpoint=endpoint),
         example_date=example_date,
     )
 
@@ -405,6 +428,24 @@ def _digits(value: object) -> str | None:
     if _DIGITS_RE.fullmatch(text) is None:
         return None
     return text
+
+
+def _example_url(
+    repo: str,
+    flake: Mapping[str, Any],
+    *,
+    provider: str,
+    endpoint: str,
+) -> str | None:
+    if provider == "gitlab":
+        remembered = flake.get("web_url")
+        return gitlab_job_url(
+            repo,
+            flake.get("job_id"),
+            endpoint or None,
+            remembered=remembered if isinstance(remembered, str) else None,
+        )
+    return _github_job_url(repo, flake)
 
 
 def _github_job_url(repo: str, flake: Mapping[str, Any]) -> str | None:
@@ -592,12 +633,12 @@ def _rows_html(model: DashboardModel) -> str:
     if not model.rows:
         span = len(_COLUMNS)
         return f'<tr><td colspan="{span}">No signatures yet.</td></tr>'
-    return "".join(_row_html(model.repo, row) for row in model.rows)
+    return "".join(_row_html(model, row) for row in model.rows)
 
 
-def _row_html(repo: str, row: SignatureRow) -> str:
+def _row_html(model: DashboardModel, row: SignatureRow) -> str:
     jobs = ", ".join(row.jobs) if row.jobs else "-"
-    latest = _latest_html(repo, row)
+    latest = _latest_html(model, row)
     return (
         "<tr>"
         f"{_cell(str(row.count), str(row.count), numeric=True)}"
@@ -611,8 +652,13 @@ def _row_html(repo: str, row: SignatureRow) -> str:
     )
 
 
-def _latest_html(repo: str, row: SignatureRow) -> str:
-    url = _url_for(repo, row.example_url)
+def _latest_html(model: DashboardModel, row: SignatureRow) -> str:
+    url = _url_for(
+        model.repo,
+        row.example_url,
+        provider=model.provider,
+        endpoint=model.endpoint,
+    )
     label = row.example_date or ("log" if url else "-")
     sort = row.example_date
     if url:
@@ -629,7 +675,13 @@ _JOB_URL_RE = re.compile(
 )
 
 
-def _url_for(repo: str, url: str | None) -> str | None:
+def _url_for(
+    repo: str,
+    url: str | None,
+    *,
+    provider: str = "github",
+    endpoint: str = "",
+) -> str | None:
     """Use a stored job URL only when it is exactly the one we would build.
 
     Render checks again so a hand-built row cannot put a different host,
@@ -638,9 +690,34 @@ def _url_for(repo: str, url: str | None) -> str | None:
     if not url:
         return None
     match = _JOB_URL_RE.fullmatch(url)
-    if match is None or match.group(1) != repo:
-        return None
-    return url
+    if match is not None and match.group(1) == repo:
+        return url
+    if provider == "gitlab" and _gitlab_job_ok(repo, url, endpoint):
+        return url
+    return None
+
+
+def _gitlab_job_ok(repo: str, url: str, endpoint: str) -> bool:
+    parsed = urlsplit(url)
+    origin = gitlab_origin(endpoint)
+    if origin is None or f"{parsed.scheme}://{parsed.netloc}" != origin:
+        return False
+    if parsed.query or parsed.fragment:
+        return False
+    marker = "/-/jobs/"
+    if marker not in parsed.path:
+        return False
+    project, job = parsed.path.split(marker, 1)
+    project = project.strip("/")
+    prefix = urlsplit(endpoint).path.strip("/")
+    if prefix and project.startswith(prefix + "/"):
+        project = project[len(prefix) + 1 :]
+    elif prefix and project == prefix:
+        return False
+    if project != repo or not job.isdigit() or job.startswith("0"):
+        return False
+    expected = gitlab_job_url(repo, job, endpoint)
+    return expected is not None and expected.rstrip("/") == url.rstrip("/")
 
 
 def _cell(text: str, sort: str, *, numeric: bool = False, extra_class: str = "") -> str:
