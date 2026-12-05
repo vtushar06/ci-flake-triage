@@ -29,6 +29,7 @@ from .commands import (
 )
 from .commands import model as model_cmd
 from .commands import store as store_cmd
+from .commands import testreport as testreport_cmd
 from .providers.select import configure
 from .storage.errors import StoreError
 
@@ -81,6 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
     dashboard.register(subparsers)
     store_cmd.register(subparsers)
     serve.register(subparsers)
+    testreport_cmd.register(subparsers)
     return parser
 
 

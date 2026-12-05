@@ -176,6 +176,7 @@ and silently answers the wrong question.
 - `docs/verification.md` - the hand-verified triage of the open flake issues
 - `docs/healthcheck-deep-dive.md` - the worked example behind the journal rule
 - `docs/tuning.md`, `docs/evaluation.md` - how the optional model is changed and measured
+- `docs/test-reports.md` - test-level flakes from JUnit, go test, and pytest JSON
 
 ## trends
 
@@ -189,6 +190,10 @@ flags; the rules and the JSON shape are in docs/trends.md.
 signature for another tool to consume. `--since YYYY-MM-DD` keeps flakes on or after
 that UTC day, and `-o FILE` writes a file instead of stdout. Columns, the JUnit flaky
 marker, and the SARIF shape are in docs/export.md.
+
+## test reports
+
+`flaketriage tests ingest` reads JUnit, `go test -json`, and pytest JSON from a rerun's artifacts, and `flaketriage tests report` lists the tests that failed and later passed on the same commit. The formats, the attempt pairing, and the ledger under `data/test-results/` are in docs/test-reports.md.
 
 ## quarantine
 
