@@ -1,0 +1,3 @@
+- `flaketriage tests ingest` reads JUnit XML (pytest, Surefire, Gradle, Jest, CTest), `go test -json`, and pytest JSON reports from a rerun's artifacts or from local files, one row per test per attempt.
+- `flaketriage tests report` lists tests that failed and later passed on the same commit, with the failure message and how often it happened. Tests that only failed and passed inside one attempt are listed separately.
+- `flaketriage tests history` shows one test's stored results. `flaketriage tests parse` prints the normalised results without writing them.

@@ -1,4 +1,5 @@
 data/journals/
+data/test-results/
 data/*.tmp
 data/*.sqlite
 data/*.sqlite-wal
