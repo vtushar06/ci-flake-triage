@@ -455,8 +455,8 @@ def test_issue_forms_match_this_tool() -> None:
     assert "flaketriage" in command["attributes"]["placeholder"]
 
     by_id = {item["id"]: item for item in _form_items(flake) if "id" in item}
-    assert BUCKETS <= set(by_id["bucket"]["attributes"]["options"])
-    assert BUCKETS <= set(by_id["expected_bucket"]["attributes"]["options"])
+    assert set(by_id["bucket"]["attributes"]["options"]) >= BUCKETS
+    assert set(by_id["expected_bucket"]["attributes"]["options"]) >= BUCKETS
     assert "not classified" in by_id["bucket"]["attributes"]["options"]
     assert "should not be a flake" in by_id["expected_bucket"]["attributes"]["options"]
     scan = re.search(

@@ -104,7 +104,7 @@ def test_defaults_match_the_documented_policy():
     assert DEFAULT_TTL_DAYS == 14
     assert DEFAULT_QUIET_DAYS == 21
     assert DEFAULT_LIMIT == 20
-    assert DEFAULT_BUCKETS == frozenset({"test", "unknown"})
+    assert frozenset({"test", "unknown"}) == DEFAULT_BUCKETS
 
 
 def test_golden_file_and_round_trip():
