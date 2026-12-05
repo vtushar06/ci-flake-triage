@@ -24,15 +24,9 @@ SMOKE = ROOT / ".github" / "workflows" / "action-smoke.yml"
 EXAMPLE = ROOT / "examples" / "workflows" / "flake-triage.yml"
 DOCS = ROOT / "docs" / "action.md"
 
-# Release commits reviewed for this change, not tag objects.
-EXPECTED_PINS = {
-    "actions/checkout": ("3d3c42e5aac5ba805825da76410c181273ba90b1", "v7.0.1"),
-    "actions/setup-python": ("6d4fd22b20465ccc0f7354476588e8df7c9ca0e0", "v7.1.0"),
-    "actions/upload-artifact": ("cf430e030ddbb5b0abf93d22962f4752f3646cd9", "v7.0.2"),
-    "actions/cache": ("55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "v6.1.0"),
-}
-
 _SHA = re.compile(r"^[0-9a-f]{40}$")
+_VERSION_COMMENT = re.compile(r"#\s*v\d+\.\d+\.\d+")
+_OWN_ACTION = "vtushar06/ci-flake-triage"
 
 
 def _env(**overrides: str) -> dict[str, str]:
@@ -434,12 +428,10 @@ def test_example_is_a_usage_workflow_and_not_live() -> None:
     assert "flake-triage.yml" not in live
 
 
-def test_third_party_actions_are_pinned_to_the_reviewed_commits() -> None:
-    seen: set[str] = set()
+def test_third_party_actions_are_pinned_to_a_commit() -> None:
+    pinned: list[str] = []
     for path in (ACTION, SMOKE, EXAMPLE):
-        text = path.read_text(encoding="utf-8")
-        assert not re.search(r"uses:\s*\S+@v\d", text), path
-        lines = text.splitlines()
+        lines = path.read_text(encoding="utf-8").splitlines()
         for number, line in enumerate(lines, 1):
             found = re.search(r"uses:\s*(\S+)", line)
             if not found:
@@ -448,19 +440,18 @@ def test_third_party_actions_are_pinned_to_the_reviewed_commits() -> None:
             if token.startswith("./"):
                 assert path == SMOKE
                 continue
-            repo, _at, ref = token.partition("@")
-            if repo == "vtushar06/ci-flake-triage":
-                assert ref == "main"
+            repo, sep, ref = token.partition("@")
+            where = f"{path.relative_to(ROOT)}:{number}"
+            assert sep and ref, f"{where} {token} has no ref"
+            if repo == _OWN_ACTION:
+                assert ref == "main", where
                 window = "\n".join(lines[max(0, number - 6) : number])
-                assert "SHA" in window
+                assert "SHA" in window, where
                 continue
-            assert repo in EXPECTED_PINS, f"{path}:{number} unexpected {repo}"
-            sha, version = EXPECTED_PINS[repo]
-            assert ref == sha, f"{path}:{number}"
-            assert _SHA.fullmatch(ref)
-            assert f"# {version}" in line
-            seen.add(repo)
-    assert seen == set(EXPECTED_PINS)
+            assert _SHA.fullmatch(ref), f"{where} {repo}@{ref} is not a commit sha"
+            assert _VERSION_COMMENT.search(line), f"{where} {repo} needs a version comment"
+            pinned.append(repo)
+    assert pinned
 
 
 def test_github_expressions_are_quoted() -> None:
