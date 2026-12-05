@@ -88,7 +88,10 @@ block, to a small model and stores the verdict in its own field. It never overri
 rule bucket. docs/tuning.md is how a maintainer changes its behaviour, and docs/evaluation.md
 is how they know whether the change helped.
 
-Read-only against the CI provider. There is no code path in this package that can post, retry a job, or comment on an issue. State lives
+Read-only against the CI provider. Nothing in this package creates or edits an
+issue, a comment, a pull request, or a pipeline, and it does not retry a job.
+`notify --send` can POST a rendered payload to an incoming webhook the operator
+named; the default is a dry run and opens no connection. State lives
 in `data/corpus.json` (or the sqlite database named by `store.toml`) and scanning is
 incremental, so after the first pass a daily run only touches new runs.
 
@@ -193,6 +196,22 @@ marker, and the SARIF shape are in docs/export.md.
 while, each with an expiry date. `flaketriage quarantine check quarantine.toml` exits 1 when a
 row has expired or gone quiet, so a stale skip fails until somebody removes it. The command never
 edits a workflow. See docs/quarantine.md.
+
+## policy
+
+`flaketriage policy explain policy.toml` prints which quarantine rule fired
+for each job, and why: the rate or the clean-run count, the severity, and the
+CODEOWNERS owners. `policy check` exits 1 when a quarantine or a release
+fired. `quarantine --policy policy.toml` writes the list from those rules.
+The file format is `docs/policy.md`. `examples/policy.toml` is a complete file.
+
+## notify
+
+`flaketriage notify` renders Slack, Teams, generic webhook, GitHub comment,
+and email messages from those decisions. Repeats inside a window are
+suppressed, and a digest can hold them until a batch window elapses. The
+default is a dry run. `--send` is what POSTs a webhook. GitHub text and email
+are files, and nothing is posted to GitHub. See `docs/notify.md`.
 
 ## from another repository
 

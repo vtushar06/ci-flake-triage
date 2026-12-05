@@ -1,0 +1,54 @@
+# Example quarantine policy. Copy it next to the workspace and edit the
+# numbers. `flaketriage policy explain policy.toml` prints which rule
+# fired. `flaketriage quarantine --policy policy.toml` writes the list.
+version = 1
+
+[defaults]
+min_count = 5
+min_rate = 0.02
+window_runs = 100
+window_days = 28
+ttl_days = 14
+clean_runs = 10
+quiet_days = 21
+severity = "medium"
+buckets = ["test", "unknown"]
+limit = 20
+anchor = "horizon"
+
+[owners]
+file = "CODEOWNERS"
+fallback = ["@unassigned"]
+
+[[bindings]]
+signature = "*healthcheck*"
+paths = ["test/system/healthcheck.bats"]
+
+[[rules]]
+name = "rate-gate"
+action = "quarantine"
+when = "rate"
+note = "more than 2 flakes per 100 runs, at least 5, across the last 100 runs"
+
+[[rules]]
+name = "release-clean"
+action = "release"
+when = "clean"
+clean_runs = 10
+
+[[rules]]
+name = "health-path"
+action = "quarantine"
+when = "rate"
+jobs = ["linux*"]
+paths = ["**/healthcheck*"]
+min_count = 2
+min_rate = 0.01
+severity = "critical"
+note = "the health check blocks the merge queue"
+
+[[rules]]
+name = "skip-designed"
+action = "ignore"
+when = "always"
+buckets = ["designed", "infra"]

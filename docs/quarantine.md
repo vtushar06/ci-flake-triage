@@ -186,4 +186,15 @@ file that is not valid TOML or that gives a known field the wrong type.
 | `--buckets` | `test,unknown` | suggest |
 | `--today DATE` | UTC today | both |
 | `--no-issues` | off | suggest |
+| `--policy FILE` | unset | both; see docs/policy.md |
 | `check FILE` | | check |
+
+## Policy
+
+`--policy FILE` selects rows with the rules in that file instead of
+`--min-count` and `--min-rate`. A flag that is still passed replaces the
+policy default for the run, not a value a rule set itself. `--since` and
+`--until` cannot be combined with `--policy`. `check --policy` adds
+`RELEASE` and `IGNORE` to the report when the policy says an otherwise OK
+row should leave the list. The rule file, the precedence, and the rate
+window are in `docs/policy.md`.

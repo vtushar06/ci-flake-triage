@@ -12,11 +12,21 @@ import os
 import sys
 import tempfile
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from typing import Any, cast
 
 from .. import match, store
+from ..policy import (
+    PolicyError,
+    adjust_audit,
+    evaluate,
+    load_policy,
+    overridden,
+    quarantine_document,
+    tracked_from_document,
+)
 from ..quarantine import (
     DEFAULT_LIMIT,
     DEFAULT_MIN_COUNT,
@@ -54,6 +64,11 @@ def register(subparsers: Any) -> None:
         help="exit 1 when a row has expired or gone quiet",
     )
     check.add_argument("file", help="quarantine TOML to audit")
+    check.add_argument(
+        "--policy",
+        metavar="FILE",
+        help="also mark a row RELEASE or IGNORE when this policy says so",
+    )
     _add_clock_arguments(check)
     check.set_defaults(func=_check)
 
@@ -78,10 +93,36 @@ def _add_suggest_arguments(command: argparse.ArgumentParser) -> None:
         dest="window_days",
         help="rate the last N days through --until or --today, inclusive",
     )
-    command.add_argument("--min-count", type=_positive_int, default=DEFAULT_MIN_COUNT)
-    command.add_argument("--min-rate", type=_rate_arg, default=DEFAULT_MIN_RATE)
-    command.add_argument("--ttl", type=_positive_int, default=DEFAULT_TTL_DAYS, dest="ttl_days")
-    command.add_argument("--limit", type=_non_negative_int, default=DEFAULT_LIMIT)
+    command.add_argument(
+        "--policy",
+        metavar="FILE",
+        help="choose rows with this policy file instead of the fixed thresholds",
+    )
+    command.add_argument(
+        "--min-count",
+        type=_positive_int,
+        default=None,
+        help=f"minimum flakes in the window (default: {DEFAULT_MIN_COUNT})",
+    )
+    command.add_argument(
+        "--min-rate",
+        type=_rate_arg,
+        default=None,
+        help=f"minimum flake rate (default: {DEFAULT_MIN_RATE})",
+    )
+    command.add_argument(
+        "--ttl",
+        type=_positive_int,
+        default=None,
+        dest="ttl_days",
+        help=f"days until a row expires (default: {DEFAULT_TTL_DAYS})",
+    )
+    command.add_argument(
+        "--limit",
+        type=_non_negative_int,
+        default=None,
+        help=f"maximum rows, 0 for no cap (default: {DEFAULT_LIMIT})",
+    )
     command.add_argument(
         "--buckets",
         type=_buckets_arg,
@@ -107,7 +148,7 @@ def _add_clock_arguments(command: argparse.ArgumentParser) -> None:
 def _suggest(args: argparse.Namespace) -> int:
     try:
         return _write_suggestion(args)
-    except QuarantineError as exc:
+    except (QuarantineError, PolicyError) as exc:
         print(exc, file=sys.stderr)
         return 1
     except json.JSONDecodeError as exc:
@@ -121,7 +162,7 @@ def _suggest(args: argparse.Namespace) -> int:
 def _check(args: argparse.Namespace) -> int:
     try:
         return _audit_file(args)
-    except QuarantineError as exc:
+    except (QuarantineError, PolicyError) as exc:
         print(f"{args.file}: {exc}", file=sys.stderr)
         return 1
     except json.JSONDecodeError as exc:
@@ -137,21 +178,24 @@ def _check(args: argparse.Namespace) -> int:
 
 def _write_suggestion(args: argparse.Namespace) -> int:
     state = _load()
-    issues = _issues(state, no_issues=bool(args.no_issues))
-    document = build(
-        state,
-        today=_today(args),
-        issues=issues,
-        since=args.since,
-        until=args.until,
-        window_days=args.window_days,
-        min_count=args.min_count,
-        min_rate=args.min_rate,
-        ttl_days=args.ttl_days,
-        quiet_days=args.quiet_days if args.quiet_days is not None else DEFAULT_QUIET_DAYS,
-        limit=args.limit,
-        buckets=args.buckets,
-    )
+    if args.policy:
+        document = _policy_document(args, state)
+    else:
+        issues = _issues(state, no_issues=bool(args.no_issues))
+        document = build(
+            state,
+            today=_today(args),
+            issues=issues,
+            since=args.since,
+            until=args.until,
+            window_days=args.window_days,
+            min_count=DEFAULT_MIN_COUNT if args.min_count is None else args.min_count,
+            min_rate=DEFAULT_MIN_RATE if args.min_rate is None else args.min_rate,
+            ttl_days=DEFAULT_TTL_DAYS if args.ttl_days is None else args.ttl_days,
+            quiet_days=args.quiet_days if args.quiet_days is not None else DEFAULT_QUIET_DAYS,
+            limit=DEFAULT_LIMIT if args.limit is None else args.limit,
+            buckets=args.buckets,
+        )
     text = render_toml(document)
     summary = _summary(document)
     if args.output == "-":
@@ -168,6 +212,43 @@ def _write_suggestion(args: argparse.Namespace) -> int:
     return 0
 
 
+def _policy_document(args: argparse.Namespace, state: Corpus) -> Document:
+    if args.since is not None or args.until is not None:
+        raise QuarantineError(
+            "do not combine --policy with --since or --until; the policy file sets the window"
+        )
+    policy = overridden(
+        load_policy(Path(args.policy)),
+        min_count=args.min_count,
+        min_rate=args.min_rate,
+        window_days=args.window_days,
+        ttl_days=args.ttl_days,
+        quiet_days=args.quiet_days,
+        limit=args.limit,
+        buckets=args.buckets,
+    )
+    document = quarantine_document(
+        policy,
+        state,
+        today=_today(args),
+        issues=_issues(state, no_issues=bool(args.no_issues)),
+    )
+    if args.quiet_days is None:
+        return document
+    return replace(document, quiet_days=args.quiet_days)
+
+
+def _apply_policy(args: argparse.Namespace, document: Document, result: Any) -> Any:
+    policy = load_policy(Path(args.policy))
+    evaluation = evaluate(
+        policy,
+        _load(),
+        today=_today(args),
+        tracked=tracked_from_document(document),
+    )
+    return adjust_audit(result, evaluation)
+
+
 def _audit_file(args: argparse.Namespace) -> int:
     path = Path(args.file)
     if not path.is_file():
@@ -179,6 +260,8 @@ def _audit_file(args: argparse.Namespace) -> int:
         today=_today(args),
         quiet_days=args.quiet_days,
     )
+    if args.policy:
+        result = _apply_policy(args, document, result)
     sys.stdout.write(format_report(args.file, result))
     return 0 if result.ok else 1
 

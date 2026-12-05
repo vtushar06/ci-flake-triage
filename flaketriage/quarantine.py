@@ -94,10 +94,13 @@ class Finding:
     expired: bool
     quiet: bool
     line: str
+    # Set when a policy file says the row should leave the list. Expired
+    # and quiet still use their own flags; this one is only the policy.
+    policy: bool = False
 
     @property
     def stale(self) -> bool:
-        return self.expired or self.quiet
+        return self.expired or self.quiet or self.policy
 
 
 @dataclass(frozen=True)

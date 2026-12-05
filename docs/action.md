@@ -54,7 +54,11 @@ signatures for another tool. `--since YYYY-MM-DD` and `-o FILE` belong on
 that line; the shape is in `docs/export.md`. `quarantine` writes an expiring
 TOML list and does not edit a workflow. `quarantine check FILE` exits 1 when
 a row has expired or gone quiet, which fails the action step until the row
-is removed. See `docs/quarantine.md`. `analyze --evidence context` stays off
+is removed. See `docs/quarantine.md`. `policy check FILE` exits 1 when a
+rule would quarantine or release. `notify` is a dry run unless the line
+includes `--send`, which POSTs only to a webhook named in the notify
+config; it is not in the default command list. See `docs/policy.md` and
+`docs/notify.md`. `analyze --evidence context` stays off
 GitHub; `auto` and `diff` fetch logs. `analyze` still needs a model endpoint,
 so it stays off the default list.
 
