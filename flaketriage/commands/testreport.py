@@ -266,6 +266,9 @@ def _parse(args: argparse.Namespace) -> int:
     except ReportError as exc:
         print(f"tests parse: {exc}", file=sys.stderr)
         return exc.exit_code
+    except OSError as exc:
+        print(f"tests parse: {paths.write_error_message(exc, Path(args.output))}", file=sys.stderr)
+        return 1
     return 0
 
 

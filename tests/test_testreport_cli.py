@@ -129,3 +129,15 @@ def test_report_still_writes_both_files_into_a_new_directory(tmp_path: Path) -> 
     assert cli.main(["tests", "report", "-o", str(target)]) == 0
     assert target.is_file()
     assert target.with_suffix(".json").is_file()
+
+
+def test_parse_names_a_file_used_as_a_directory(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = tmp_path / "junit.xml"
+    source.write_text('<testsuite name="s"><testcase classname="a" name="t"/></testsuite>')
+    blocker = tmp_path / "blocker"
+    blocker.write_text("not a directory", encoding="utf-8")
+    assert cli.main(["tests", "parse", str(source), "-o", str(blocker / "out.json")]) == 1
+    err = capsys.readouterr().err
+    assert err.strip() == f"tests parse: {blocker} is not a directory"
