@@ -1,0 +1,2 @@
+- Tests that read this repository check the version, the coverage floor, and pinned actions, instead of exact sentences in the README, the changelog, or the security policy.
+- A third-party action still has to be pinned to a commit, with a version comment.

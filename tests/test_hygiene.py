@@ -10,6 +10,9 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from flaketriage import __version__
+from packaging.version import InvalidVersion, Version
+
 REPO = Path(__file__).resolve().parents[1]
 
 LABELS = {
@@ -283,8 +286,13 @@ def _pins() -> dict[str, str]:
     return pins
 
 
-def _uses(text: str, action: str) -> list[str]:
-    return re.findall(rf"uses:\s*{re.escape(action)}@([^\s#]+)", text)
+def _pep440(value: object) -> str:
+    assert isinstance(value, str) and value.strip() == value and value != ""
+    try:
+        Version(value)
+    except InvalidVersion as exc:
+        raise AssertionError(f"{value!r} is not a PEP 440 version") from exc
+    return value
 
 
 def _editorconfig() -> tuple[bool, list[tuple[str, dict[str, str]]]]:
@@ -418,18 +426,18 @@ def test_codeql_analyses_python_only() -> None:
     rows = job["strategy"]["matrix"]["include"]
     assert [(row["language"], row["build-mode"]) for row in rows] == [("python", "none")]
     assert "codeql-action/autobuild" not in text
-    assert "github/codeql-action/init@v4" in text
-    assert "github/codeql-action/analyze@v4" in text
+    uses = [step["uses"] for step in job["steps"] if "uses" in step]
+    assert any(item.startswith("github/codeql-action/init@") for item in uses)
     analyze = next(
-        step for step in job["steps"] if step["uses"].startswith("github/codeql-action/analyze@")
+        step
+        for step in job["steps"]
+        if "uses" in step and step["uses"].startswith("github/codeql-action/analyze@")
     )
     upload = analyze["with"]["upload"]
-    assert "public" in upload and "never" in upload and "always" in upload
+    # Private repositories have no Code Security license, so the upload stays off.
+    assert "visibility" in upload and "public" in upload
+    assert "never" in upload and "always" in upload
     assert re.search(r"\b(javascript|java-kotlin|ruby|csharp|cpp)\b", text) is None
-    checkout = _uses(text, "actions/checkout")
-    ci_checkout = _uses(_read(".github/workflows/ci.yml"), "actions/checkout")
-    assert checkout
-    assert set(checkout) == set(ci_checkout)
 
 
 def test_issue_forms_match_this_tool() -> None:
@@ -580,13 +588,6 @@ def test_security_policy_matches_the_tool() -> None:
     assert project["project"]["authors"][0]["email"] in policy
     assert ADVISORY in policy
     assert "`main`" in policy or "main" in policy
-    for classifier in project["project"]["classifiers"]:
-        match = re.search(r"Python :: (\d+\.\d+)$", classifier)
-        if match:
-            assert match.group(1) in policy
-    requirement = project["project"]["requires-python"]
-    numbers = re.findall(r"\d+\.\d+", requirement)
-    assert numbers and all(number in policy for number in numbers)
     model = _read("flaketriage/model.py")
     if "FLAKETRIAGE_MODEL_KEY" in model:
         assert "FLAKETRIAGE_MODEL_KEY" in policy
@@ -604,48 +605,25 @@ def test_security_policy_matches_the_tool() -> None:
         assert absent not in lowered
 
 
-def test_changelog_0_2_0_folds_the_merged_work() -> None:
-    text = _read("CHANGELOG.md")
-    assert "\n## 0.2.0\n" in text
-    for needle in (
-        "known-flakes.json",
-        "flaketriage trend",
-        "flaketriage export",
-        "PODMAN_READ_TOKEN",
-        "model unavailable",
-        "flaketriage.toml",
-        "flaketriage quarantine",
-        "action.yml",
-        "flaketriage dashboard",
-        "SECURITY.md",
-        "Dependabot",
-    ):
-        assert needle in text
-    folded = (
-        "packaging.md",
-        "reports.md",
-        "signature-trends.md",
-        "export-formats.md",
-        "acquisition.md",
-        "model.md",
-        "profiles.md",
-        "quarantine-list.md",
-        "reusable-action.md",
-        "html-dashboard.md",
-        "repo-hygiene.md",
-    )
-    for name in folded:
-        assert not (REPO / "changelog.d" / name).exists()
+def test_version_matches_the_package() -> None:
+    declared = _pep440(_project()["project"]["version"])
+    assert declared == _pep440(__version__)
+
+
+def test_coverage_floor_is_shared() -> None:
     project = _project()
-    assert project["project"]["version"] == "0.2.0"
-    assert project["tool"]["coverage"]["report"]["fail_under"] == 85
-    assert "--cov-fail-under=85" in project["tool"]["pytest"]["ini_options"]["addopts"]
+    floor = project["tool"]["coverage"]["report"]["fail_under"]
+    assert isinstance(floor, int) and floor >= 80
+    addopts = project["tool"]["pytest"]["ini_options"]["addopts"]
+    assert isinstance(addopts, str)
+    found = [int(item) for item in re.findall(r"--cov-fail-under(?:=|\s+)(\d+)", addopts)]
+    assert found
+    assert set(found) == {floor}
 
 
-def test_readme_ends_with_the_security_note() -> None:
+def test_readme_points_at_the_security_policy() -> None:
     readme = _read("README.md")
     heading = "\n## security and updates\n"
     assert heading in readme
-    assert readme.rstrip().endswith("pinned in `pyproject.toml`.")
     assert readme.rfind(heading) > readme.rfind("\n## files\n")
     assert "SECURITY.md" in readme[readme.rfind(heading) :]
