@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: true
           # unset: the default branch. set the repository variable
@@ -26,7 +26,7 @@ jobs:
           # refreshed corpus there instead. that branch has to exist.
           ref: ${{ vars.FLAKETRIAGE_DATA_BRANCH || github.event.repository.default_branch }}
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
