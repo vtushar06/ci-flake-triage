@@ -30,12 +30,17 @@ def _norm(text: str) -> str:
 
 def _score(needle: str, hay: str) -> float:
     """cheap containment score - no dependencies, and precision matters more
-    than recall here because a wrong 'known flake' answer is worse than none."""
+    than recall here because a wrong 'known flake' answer is worse than none.
+
+    Containment is by whole words: ``podman healthcheck`` is inside
+    ``not ok n podman healthcheck``, but ``a`` or ``heal`` are not inside
+    ``healthcheck`` just because the letters appear in it.
+    """
     if not needle:
         return 0.0
     if needle == hay:
         return 1.0
-    if needle in hay:
+    if f" {needle} " in f" {hay} ":
         return 0.9
     needle_words, hay_words = set(needle.split()), set(hay.split())
     if not needle_words:

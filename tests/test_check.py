@@ -101,3 +101,45 @@ def test_check_range_uses_only_the_dated_records(capsys: pytest.CaptureFixture[s
     )
     assert check("podman healthcheck", log=print) == 0
     assert "seen 3x across 1 runs, 2026-06-02 to 2026-06-09" in capsys.readouterr().out
+
+
+class TestWholeWordMatching(unittest.TestCase):
+    STORED = _norm("not ok |N| podman healthcheck")
+
+    def test_a_fragment_of_a_word_is_not_a_match(self) -> None:
+        for query in ("a", "pod", "heal", "check", "odman health"):
+            with self.subTest(query=query):
+                self.assertLess(_score(_norm(query), self.STORED), 0.55)
+
+    def test_a_run_of_whole_words_is_a_match(self) -> None:
+        for query in ("podman healthcheck", "podman", "healthcheck"):
+            with self.subTest(query=query):
+                self.assertGreaterEqual(_score(_norm(query), self.STORED), 0.9)
+
+    def test_the_whole_stored_name_scores_one(self) -> None:
+        self.assertEqual(_score(self.STORED, self.STORED), 1.0)
+
+    def test_words_out_of_order_only_get_the_partial_score(self) -> None:
+        score = _score(_norm("healthcheck podman"), self.STORED)
+        self.assertEqual(score, 0.8)
+
+    def test_an_empty_query_scores_zero(self) -> None:
+        self.assertEqual(_score("", self.STORED), 0.0)
+
+
+def test_check_reports_nothing_for_a_letter_inside_a_known_name(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _save_one_flake(date="2026-06-02")
+    assert check("a", log=print) == 0
+    out = capsys.readouterr().out
+    assert 'no flake on record matching "a"' in out
+    assert "podman healthcheck" not in out
+
+
+def test_check_still_finds_a_pasted_bats_line(capsys: pytest.CaptureFixture[str]) -> None:
+    _save_one_flake(date="2026-06-02")
+    assert check("not ok 212 |220| podman healthcheck in 15635ms", log=print) == 0
+    out = capsys.readouterr().out
+    assert "seen 1x across 1 runs, 2026-06-02 to 2026-06-02" in out
+    assert "partial name match" not in out
