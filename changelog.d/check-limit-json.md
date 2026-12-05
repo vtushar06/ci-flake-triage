@@ -1,0 +1,1 @@
+- `flaketriage check` takes `--limit N` to show more or fewer than the default 5 matches, and `--json` to print the matches as JSON (`query`, `runs`, and a `matches` list with `signature`, `count`, `first_seen`, `last_seen`, `jobs` and `partial`). Without the flags the output is the same as before.
