@@ -1,6 +1,7 @@
 """Commands that write the reports a person reads."""
 
 import argparse
+from datetime import date
 from typing import Any
 
 from .. import propose, report
@@ -15,6 +16,16 @@ def register(subparsers: Any) -> None:
         "--no-issues",
         action="store_true",
         help="do not query open issues",
+    )
+    report_cmd.add_argument(
+        "--stats",
+        action="store_true",
+        help="append Wilson intervals, scores, and wasted minutes",
+    )
+    report_cmd.add_argument(
+        "--today",
+        type=_date_arg,
+        help="UTC date to treat as today (YYYY-MM-DD)",
     )
     report_cmd.set_defaults(func=_report)
 
@@ -32,8 +43,23 @@ def register(subparsers: Any) -> None:
 
 
 def _report(args: argparse.Namespace) -> int:
-    report.full_report(with_issues=not args.no_issues)
+    # Without --stats the clock stays inside full_report, which is what the
+    # existing tests patch. With --stats both writers share one date.
+    if args.stats:
+        today = args.today if args.today is not None else report._today()
+        report.full_report(with_issues=not args.no_issues, today=today, with_stats=True)
+    elif args.today is not None:
+        report.full_report(with_issues=not args.no_issues, today=args.today)
+    else:
+        report.full_report(with_issues=not args.no_issues)
     return 0
+
+
+def _date_arg(value: str) -> date:
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a date: {value}") from None
 
 
 def _weekly(args: argparse.Namespace) -> int:

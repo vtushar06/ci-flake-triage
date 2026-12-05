@@ -360,7 +360,7 @@ def _endpoint_text(state: Corpus) -> str:
     return ""
 
 
-def render_markdown(report: Report) -> str:
+def render_markdown(report: Report, appendix: str | None = None) -> str:
     lines = [f"# known flakes - {report.repo}", ""]
     if report.provider == "gitlab" and report.endpoint:
         lines.append(f"Read from GitLab at {report.endpoint}.")
@@ -447,7 +447,10 @@ def render_markdown(report: Report) -> str:
             lines.append("top signature occurrences:")
             for occurrence in top.occurrences[:4]:
                 lines.append(f"- {occurrence.url}")
-    return "\n".join(lines) + "\n"
+    text = "\n".join(lines) + "\n"
+    if appendix and appendix.strip():
+        text = text.rstrip("\n") + "\n\n" + appendix.strip("\n") + "\n"
+    return text
 
 
 def _row_json(row: Row) -> dict[str, Any]:
@@ -485,7 +488,7 @@ def _row_json(row: Row) -> dict[str, Any]:
     }
 
 
-def render_json(report: Report) -> str:
+def render_json(report: Report, statistics: Mapping[str, Any] | None = None) -> str:
     body = {
         "version": 1,
         "repo": report.repo,
@@ -521,6 +524,8 @@ def render_json(report: Report) -> str:
             for bucket in report.buckets
         ],
     }
+    if statistics is not None:
+        body["statistics"] = statistics
     return json.dumps(body, indent=2) + "\n"
 
 
@@ -606,6 +611,7 @@ def full_report(
     with_issues: bool = True,
     log: Callable[..., None] = print,
     today: datetime.date | None = None,
+    with_stats: bool = False,
 ) -> str | None:
     today = today or _today()
     state = load_state()
@@ -616,8 +622,17 @@ def full_report(
     if with_issues:
         issues = list(matcher.fetch_issues(state["repo"]))
     model = build_report(state, issues, today)
-    markdown = write_output("known-flakes.md", render_markdown(model))
-    data = write_output("known-flakes.json", render_json(model))
+    appendix = None
+    statistics = None
+    if with_stats:
+        # Imported here so a report without --stats does not load the
+        # statistics package, and so this module does not import it at
+        # load time.
+        from .stats.hooks import report_bundle
+
+        appendix, statistics = report_bundle(state, today)
+    markdown = write_output("known-flakes.md", render_markdown(model, appendix))
+    data = write_output("known-flakes.json", render_json(model, statistics))
     log(f"wrote {markdown}")
     log(f"wrote {data}")
     return str(markdown)

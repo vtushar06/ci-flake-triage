@@ -596,8 +596,8 @@ Registration order in `flaketriage/cli.py` is `commands/acquire.py`,
 `commands/lookup.py`, `commands/reports.py`, `commands/export.py`,
 `commands/quarantine.py`, `commands/policy.py`, `commands/notify.py`,
 `commands/model.py`, `commands/forensics.py`,
-`commands/trend.py`, `commands/dashboard.py`, `commands/store.py`,
-`commands/serve.py`.
+`commands/trend.py`, `commands/stats.py`, `commands/dashboard.py`,
+`commands/store.py`, `commands/serve.py`.
 `flaketriage/commands/__init__.py` does not register commands.
 
 These help lines exit 0:
@@ -624,6 +624,7 @@ flaketriage eval -h
 flaketriage journal -h
 flaketriage diff -h
 flaketriage trend -h
+flaketriage stats -h
 flaketriage dashboard -h
 flaketriage store -h
 flaketriage serve -h
@@ -639,9 +640,9 @@ types, the GitLab provider, the schema-2 corpus and its atomic write, the
 sqlite backend, the local browser, workspace resolution,
 profiles, signatures, classify, scan, extract, corroborate, journal, the
 attempt diff, match, check, the report model and its markdown, JSON, and
-weekly renderers, propose, trend, export, quarantine, the policy engine,
-notify, the dashboard, the model client, analyze, eval, and the composite
-action.
+weekly renderers, propose, trend, flake-rate statistics, export,
+quarantine, the policy engine, notify, the dashboard, the model client,
+analyze, eval, and the composite action.
 
 `classify_all` is a library function. There is no `classify` command and
 no `match` command. Issue text is fetched by `report`, `propose`, and
