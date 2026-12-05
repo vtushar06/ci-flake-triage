@@ -99,3 +99,33 @@ def test_parse_and_ingest_and_report(tmp_path: Path, capsys: pytest.CaptureFixtu
 def test_parse_missing_file_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["tests", "parse", "missing.xml"]) == 2
     assert capsys.readouterr().err
+
+
+def test_report_names_a_file_used_as_a_directory(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    blocker = tmp_path / "blocker"
+    blocker.write_text("not a directory", encoding="utf-8")
+    assert cli.main(["tests", "report", "-o", str(blocker / "out.md")]) == 1
+    err = capsys.readouterr().err
+    assert err.strip() == f"tests report: {blocker} is not a directory"
+    assert "Traceback" not in err
+
+
+def test_report_names_a_directory_given_as_the_output(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder = tmp_path / "out.md"
+    folder.mkdir()
+    assert cli.main(["tests", "report", "-o", str(folder)]) == 1
+    err = capsys.readouterr().err
+    assert err.strip() == f"tests report: {folder} is a directory"
+    assert "Traceback" not in err
+    assert [item.name for item in tmp_path.iterdir() if item.name.endswith(".tmp")] == []
+
+
+def test_report_still_writes_both_files_into_a_new_directory(tmp_path: Path) -> None:
+    target = tmp_path / "fresh" / "flaky.md"
+    assert cli.main(["tests", "report", "-o", str(target)]) == 0
+    assert target.is_file()
+    assert target.with_suffix(".json").is_file()
