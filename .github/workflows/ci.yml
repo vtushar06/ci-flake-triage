@@ -75,3 +75,20 @@ jobs:
             echo "corpus written inside the virtualenv" >&2
             exit 1
           fi
+
+  container:
+    name: container
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # major tag, same as the other jobs in this file
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: build and run offline
+        run: |
+          docker build -t flaketriage .
+          docker run --rm --network none flaketriage
