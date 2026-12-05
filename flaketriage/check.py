@@ -30,12 +30,17 @@ def _norm(text: str) -> str:
 
 def _score(needle: str, hay: str) -> float:
     """cheap containment score - no dependencies, and precision matters more
-    than recall here because a wrong 'known flake' answer is worse than none."""
+    than recall here because a wrong 'known flake' answer is worse than none.
+
+    Containment is by whole words: ``podman healthcheck`` is inside
+    ``not ok n podman healthcheck``, but ``a`` or ``heal`` are not inside
+    ``healthcheck`` just because the letters appear in it.
+    """
     if not needle:
         return 0.0
     if needle == hay:
         return 1.0
-    if needle in hay:
+    if f" {needle} " in f" {hay} ":
         return 0.9
     needle_words, hay_words = set(needle.split()), set(hay.split())
     if not needle_words:
@@ -82,7 +87,10 @@ def check(query: str, limit: int = 5, log: Callable[..., None] = print) -> int:
         dates = sorted(entry["dates"])
         log("")
         log(f"  {sig}")
-        log(f"  seen {entry['n']}x across {total} runs, {dates[0]} to {dates[-1]}")
+        # a record can lack a date (a hand-edited or older corpus); the count is
+        # still worth printing, the range just has nothing to say
+        span = f", {dates[0]} to {dates[-1]}" if dates else ""
+        log(f"  seen {entry['n']}x across {total} runs{span}")
         log(f"  jobs: {', '.join(sorted(entry['jobs'])[:4])}")
         if entry["score"] < 0.9:
             log("  (partial name match - confirm this is the same test)")
